@@ -87,6 +87,28 @@ ARCHIVES = {
 }
 
 
+# Components replaced after the initial import (a version bump) come from one reviewed upstream
+# revision each, read from a clean checkout of that revision. The checkout is an explicit input of the
+# 'candidate' and 'replace' actions and is never fetched; selected() is the import filter, as for the
+# initial import; the per-file licence review is a separate committed input whose own SHA-256 is
+# recorded in the component entry (MAINTAINER-README.txt, "Updating a dependency snapshot").
+REPLACEMENTS = {
+    'yaml-cpp': dict(source='https://github.com/jbeder/yaml-cpp.git',
+                     revision='f7320141120f720aecc4c32be25586e7da9eb978', version='0.8.0',
+                     includes=['include/','src/','cmake/'], license='MIT',
+                     review=ROOT/'third_party/yaml-cpp-license-review.json'),
+    'minizip': dict(source='https://github.com/zlib-ng/minizip-ng.git',
+                    revision='f3ed731e27a97e30dffe076ed5e0537daae5c1bd', version='4.0.10',
+                    includes=['cmake/'], license='Zlib',
+                    review=ROOT/'third_party/minizip-license-review.json'),
+    'ocio': dict(source='https://github.com/AcademySoftwareFoundation/OpenColorIO.git',
+                 revision='c52966a6677723d5bd2dbef0ccec3fed9cbc3790', version='2.5.2',
+                 includes=['include/','src/','share/cmake/','share/ocio/','ext/','vendor/CMakeLists.txt','tests/CMakeLists.txt'],
+                 license='BSD-3-Clause', review=ROOT/'third_party/ocio-license-review.json'),
+}
+SUMMARY = ROOT/'third_party/dependency-license-review.json'
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -376,6 +398,75 @@ def add_archive_component(id,archive):
     return len(files)
 
 
+def checkout_rows(id,upstream):
+    """Selected (name, original bytes, imported bytes) of a clean checkout of a replacement revision."""
+    spec=REPLACEMENTS[id]
+    def git(*args):return subprocess.check_output(['git','-C',str(upstream),*args],text=True)
+    if git('rev-parse','HEAD').strip()!=spec['revision']:raise RuntimeError('Checkout is not the reviewed revision: '+id)
+    if git('status','--porcelain','--untracked-files=no').strip():raise RuntimeError('Checkout has local changes: '+str(upstream))
+    rows=[];excluded=[]
+    for name in sorted(git('ls-files','-z').rstrip('\0').split('\0')):
+        if not selected(id,name,spec['includes']):
+            excluded.append(dict(path=name,reason=EXCLUDED.get(id+'/'+name,'Outside the reviewed source/build profile.')));continue
+        src=upstream/name
+        if src.is_symlink():raise RuntimeError('Unreviewed source symlink: '+str(src))
+        original=src.read_bytes();rows.append((name,original,transform(id,name,original)))
+    return rows,excluded
+
+
+def candidate(id,upstream,destination):
+    """Write a replacement's selected files to a review candidate outside Git, for the licence scan."""
+    if destination.exists():raise RuntimeError('Refusing to replace an existing candidate')
+    if destination.is_relative_to(ROOT):raise RuntimeError('Review candidates must be outside the repository')
+    rows,excluded=checkout_rows(id,upstream)
+    for name,_,data in rows:
+        dest=destination/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
+    spec=REPLACEMENTS[id]
+    destination.with_suffix('.json').write_text(json.dumps(dict(component=id,source=spec['source'],revision=spec['revision'],
+        version=spec['version'],files={name:hashlib.sha256(data).hexdigest() for name,_,data in rows},excluded=excluded),indent=2)+'\n')
+    return len(rows)
+
+
+def replace_component(id,upstream):
+    """Replace one imported component by its reviewed replacement revision."""
+    # The importer itself changes when a replacement is added; the snapshot
+    # contents are verified first and the new importer hash is recorded below.
+    verify(importer=False);spec=REPLACEMENTS[id]
+    manifest=json.loads(MANIFEST.read_text())
+    index=next(i for i,c in enumerate(manifest['components']) if c['id']==id)
+    if manifest['components'][index].get('revision')==spec['revision']:raise RuntimeError('Component already at the revision: '+id)
+    review=json.loads(spec['review'].read_text())
+    if review.get('approved') is not True or review.get('revision')!=spec['revision']:
+        raise RuntimeError('Revision has no matching completed license review: '+id)
+    rows,excluded=checkout_rows(id,upstream)
+    imported={name:hashlib.sha256(data).hexdigest() for name,_,data in rows}
+    if {k:v['sha256'] for k,v in review['files'].items()}!=imported:
+        raise RuntimeError('Selected files differ from the reviewed file list')
+    files=[]
+    for name,original,data in rows:
+        row=review['files'][name]
+        if not row.get('license') or not row.get('basis'):raise RuntimeError('Incomplete per-file license review: '+name)
+        files.append(dict(path=name,sourceSha256=hashlib.sha256(original).hexdigest(),sha256=imported[name],
+                          modified=data!=original,license=row['license'],licenseBasis=row['basis']))
+    shutil.rmtree(DEST/id)
+    for name,_,data in rows:
+        dest=DEST/id/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
+    old=manifest['components'][index]
+    manifest['components'][index]=dict(source=spec['source'],revision=spec['revision'],version=spec['version'],
+        license=spec['license'],id=id,reviewSha256=digest(spec['review']),files=files,excluded=excluded)
+    manifest['importerSha256']=digest(Path(__file__))
+    MANIFEST.write_text(json.dumps(manifest,indent=2)+'\n')
+    # The summary of the initial review keeps only the components it still describes.
+    summary=json.loads(SUMMARY.read_text())
+    if id not in summary.get('replacedComponents',{}):
+        summary['decisions']={k:v for k,v in summary['decisions'].items() if not k.startswith(id+'/')}
+        summary['fileCount']-=len(old['files'])
+    summary.setdefault('replacedComponents',{})[id]=dict(version=spec['version'],review=str(spec['review'].relative_to(ROOT)))
+    SUMMARY.write_text(json.dumps(summary,indent=2)+'\n')
+    verify()
+    return len(files)
+
+
 def stage():
     if STAGE.exists(): raise RuntimeError('Staging directory exists; review it before another import')
     components=[]
@@ -415,11 +506,14 @@ def verify(importer=True):
 
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('action',choices=['stage','prepare','import','add','verify'])
+    p=argparse.ArgumentParser();p.add_argument('action',choices=['stage','prepare','import','add','candidate','replace','verify'])
     p.add_argument('--candidate',type=Path);p.add_argument('--review',type=Path)
-    p.add_argument('--component',choices=sorted(ARCHIVES));p.add_argument('--archive',type=Path);a=p.parse_args()
+    p.add_argument('--component',choices=sorted(set(ARCHIVES)|set(REPLACEMENTS)));p.add_argument('--archive',type=Path)
+    p.add_argument('--upstream',type=Path,help='clean checkout of the replacement revision (candidate, replace)');a=p.parse_args()
     if a.action=='stage':stage()
     elif a.action=='prepare':prepare(a.candidate.resolve())
     elif a.action=='import':import_reviewed(a.candidate.resolve(),a.review.resolve())
     elif a.action=='add':print(add_archive_component(a.component,a.archive.resolve()),'files imported')
+    elif a.action=='candidate':print(candidate(a.component,a.upstream.resolve(),a.candidate.resolve()),'candidate files')
+    elif a.action=='replace':print(replace_component(a.component,a.upstream.resolve()),'files imported')
     else:print(len(verify()['components']),'dependency snapshots verified')

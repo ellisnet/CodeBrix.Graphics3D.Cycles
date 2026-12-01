@@ -29,17 +29,17 @@ public:
         return m_customKeys.size();
     }
 
-    const char * getName(size_t key) const
+    const char * getName(size_t idx) const
     {
-        validateIndex(key);
-        auto cust = std::next(m_customKeys.begin(), key);
+        validateIndex(idx);
+        auto cust = std::next(m_customKeys.begin(), idx);
         return (*cust).first.c_str();
     }
 
-    const char * getValue(size_t key) const
+    const char * getValue(size_t idx) const
     {
-        validateIndex(key);
-        auto cust = std::next(m_customKeys.begin(), key);
+        validateIndex(idx);
+        auto cust = std::next(m_customKeys.begin(), idx);
         return (*cust).second.c_str();
     }
 
@@ -57,6 +57,28 @@ public:
         {
             m_customKeys.erase(key);
         }
+    }
+
+    bool hasKey(const char * key)
+    {
+        if (!key || !*key) return false;
+        return m_customKeys.count(key) > 0;
+    }
+
+    const char * getValueForKey(const char * key)
+    {
+        if (!key || !*key)
+        {
+            throw Exception("Key has to be a non-empty string.");
+        }
+        auto it = m_customKeys.find(key);
+        if (it == m_customKeys.end())
+        {
+            std::ostringstream oss;
+            oss << "Key '" << key << "' not found.";
+            throw Exception(oss.str().c_str());
+        }
+        return it->second.c_str();
     }
 
 private:

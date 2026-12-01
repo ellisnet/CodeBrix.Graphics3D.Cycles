@@ -32,8 +32,9 @@ GLTF RENDER TOOL (EXAMPLE CLIENT)
 
 A console tool in the solution's Tools folder, never packed. It loads a .gltf or
 .glb file with the CodeBrix.Graphics3D.Gltf2.MitLicenseForever package, decodes
-its texture images with the CodeBrix.Imaging.ApacheLicenseForever package (both
-dependencies of this tool and the tests only, never of the library), converts it
+its texture images with the CodeBrix.Imaging.ApacheLicenseForever package (the
+glTF package is a dependency of this tool and the tests only; CodeBrix.Imaging is
+also a dependency of the library), converts it
 into a Cycles scene and renders it on the GPU (WebGPU) or the explicit CPU
 reference backend:
 

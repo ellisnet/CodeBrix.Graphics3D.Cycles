@@ -103,7 +103,7 @@ public sealed unsafe class CyclesHost : IDisposable
         NativeHostLoadDiagnostics.EnsureLoaded();
     }
 
-    private static void Check(int status)
+    internal static void Check(int status)
     {
         if (status == 0) return;
         byte[] bytes = new byte[2048];

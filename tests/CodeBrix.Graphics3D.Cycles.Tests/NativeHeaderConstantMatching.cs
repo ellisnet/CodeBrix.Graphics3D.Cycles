@@ -108,6 +108,7 @@ public class NativeHeaderConstantMatching
         { "CBC_CANCELLED", (long)NativeStatus.Cancelled },
         { "CBC_NOT_READY", (long)NativeStatus.NotReady },
         { "CBC_SMALL_BUFFER", (long)NativeStatus.SmallBuffer },
+        { "CBC_NOT_FOUND", (long)NativeStatus.NotFound },
         { "CBC_VALUE_UNSUPPORTED", (long)ValueKind.Unsupported },
         { "CBC_VALUE_BOOLEAN", (long)ValueKind.Boolean },
         { "CBC_VALUE_INT", (long)ValueKind.Int },

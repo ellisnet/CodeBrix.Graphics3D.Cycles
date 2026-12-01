@@ -39,7 +39,11 @@ managed code; a typed property read is a native socket read.
 RAW PIXELS ONLY. Textures go in as decoded pixels in one of eight layouts
 (ImageFormat); renders come out as raw scene-linear float32 RGBA. This package
 reads and writes no image files. Convert any image format (PNG, JPEG, JPEG XL,
-TIFF, EXR, ...) to and from these buffers with CodeBrix.Imaging.
+TIFF, EXR, ...) to and from these buffers with CodeBrix.Imaging. A render
+becomes a display image through a CodeBrix.Imaging view transform: the
+built-in AgX, or OpenColorIO with a configuration you supply (for example
+Blender's, for its exact look) through this package's colour-management
+provider (COLOR MANAGEMENT).
 
 STATUS: experimental. The packages are not yet published to nuget.org.
 
@@ -76,7 +80,10 @@ Dependencies: every platform package depends on the Core package at exactly its
               backend is Cycles' own Metal device, also depends on the exact
               version of CodeBrix.WebGpu.Native.MitLicenseForever its native host
               was built and validated against; NuGet places codebrix_wgpu beside
-              the native host. The Core package has no dependencies.
+              the native host. The Core package depends on the exact version of
+              CodeBrix.Imaging.ApacheLicenseForever it was built against (pure
+              managed code; its view-transform types are part of this library's
+              API: FilmBuffer.ToSceneLinearFilm and the OpenColorIO provider).
 License:      Apache-2.0.
 Requirements:
   - A 64-bit process (constructors throw PlatformNotSupportedException
@@ -128,6 +135,14 @@ KEY NAMESPACES / USINGS
     using CodeBrix.Graphics3D.Cycles.Diagnostics;         // ICapabilityReport
     using CodeBrix.Graphics3D.Cycles.Interop;             // CyclesAbi, Native (low-level tier)
     using CodeBrix.Graphics3D.Cycles.Bundles;             // OracleSceneBundle (scene bundles)
+    using CodeBrix.Graphics3D.Cycles.Color;               // ColorConfiguration, ColorProcessor, ColorDisplay,
+                                                          // ColorView, ColorLook, BuiltinColorConfiguration
+    using CodeBrix.Graphics3D.Cycles.ViewTransforms;      // OpenColorIOProvider, OpenColorIOTransform
+                                                          // (with CodeBrix.Imaging.ViewTransforms and ...Film)
+Name clash: this library has its own CodeBrix.Graphics3D.Cycles.Image (a node
+handle). Code that also imports CodeBrix.Imaging, or that lives in a namespace
+under CodeBrix.Graphics3D.Cycles, aliases the bitmap type:
+    using ImagingImage = CodeBrix.Imaging.Image;
 
 
 CORE API REFERENCE
@@ -267,9 +282,23 @@ FilmBuffer                                              (sealed)
     ReadOnlyMemory<float> Pixels / ReadOnlySpan<float> Span
     ReadOnlySpan<float> GetRow(int y)    y = 0 is the BOTTOM row
     void CopyTo(Span<float>) / float[] ToArray()
+    SceneLinearFilm ToSceneLinearFilm()  wraps the pixels (no copy) as a
+                               CodeBrix.Imaging film for a view transform:
+                               Components 3 or 4, rows bottom to top,
+                               premultiplied; throws InvalidOperationException
+                               for a 1-component film and for data passes and
+                               bakes (normal, position, UV, motion, roughness,
+                               IDs, Cryptomatte, sample counts, ...)
   THE FILM CONTRACT: raw scene-linear float32 RGBA, four floats per pixel,
   rows bottom to top (lower-left origin), unclamped, not display-encoded,
-  alpha = coverage. Flip rows and encode with CodeBrix.Imaging for files.
+  alpha = coverage, PREMULTIPLIED: red, green and blue are already multiplied
+  by alpha (with BackgroundNode.Transparent, antialiased edges and
+  semi-transparent surfaces have alpha below 1 and coverage-weighted colour;
+  where the background shows, colour and alpha are 0). For straight colour,
+  divide RGB by alpha where alpha is neither 0 nor 1 (Blender does that before
+  its view transform and multiplies back afterwards). For a display image use
+  film.ToSceneLinearFilm() with a CodeBrix.Imaging view transform, which flips
+  the rows, unpremultiplies and encodes (COLOR MANAGEMENT below).
   Other passes follow the same layout with Components floats per pixel.
   (Provisional) The native host checks that what Cycles delivers is exactly
   that film, at the size and with the passes you asked for, before it hands it
@@ -595,6 +624,10 @@ Interop.CyclesAbi (static) - one method per cbc_host_* C function
     NativeStatus ResolveBackend / GetBackend / CapabilitiesJson / DeleteNode /
                  UpdateImage / MotionPositions / SetEventCallback /
                  PassFloats / RenderPassesJson / Bake / BakeMap
+    NativeStatus ColorConfigOpen / ColorConfigBuiltin / ColorBuiltinConfigsJson /
+                 ColorConfigJson / ColorConfigRelease / ColorProcessorCreate /
+                 ColorProcessorJson / ColorProcessorApply / ColorProcessorRelease
+                                             (provisional; COLOR MANAGEMENT)
     uint AbiVersion(); string LastError()   (thread-local; read right after
                                              the failing call)
     const uint ExpectedAbiVersion
@@ -1385,6 +1418,208 @@ tiles rendered so far.
     scene.IntermediateFilmReceived += (_, film) => ShowPreview(film.Film, film.SamplesDone);   // return quickly
     FilmBuffer final = await scene.RenderAsync(new RenderSettings(1920, 1080, 1024));
 
+COLOR MANAGEMENT (VIEW TRANSFORMS, PROVISIONAL)
+-----------------------------------------------
+A film is scene-linear; a view transform (AgX, Filmic, Standard, ACES, ...)
+turns it into display pixels. ColorConfiguration opens an OpenColorIO
+configuration in the native host and ColorProcessor applies one display, view
+and optional look to float pixels in place. With Blender's own config.ocio the
+result is Blender's: the processor is built as Blender builds its display
+transform (exposure 0, gamma 1, no white balance or curves). CodeBrix ships no
+Blender files: point Open at the config.ocio of an installed Blender (its
+datafiles/colormanagement folder, kept whole: the configuration finds its LUT
+files through its own search path). OpenColorIO's built-in configurations (ACES
+CG and Studio) are always available.
+
+    using CodeBrix.Graphics3D.Cycles.Color;
+    using ColorConfiguration config = ColorConfiguration.Open("/path/to/blender/5.x/datafiles/colormanagement/config.ocio");
+    using ColorProcessor agx = config.CreateProcessor("sRGB", "AgX", "AgX - Punchy");
+    float[] pixels = film.ToArray();                 // premultiplied RGBA
+    // divide RGB by alpha where 0 < alpha < 1 here when straight colour is wanted
+    agx.Apply(pixels, film.Width, film.Height, 4);   // alpha untouched; display-encoded RGB (0..1 for SDR views)
+
+ColorConfiguration : IDisposable   (immutable; members read once when it opens)
+    static ColorConfiguration Open(string path)            a config.ocio or .ocioz
+    static ColorConfiguration OpenBuiltin(string name = "default")
+                               "default", "cg-config-latest", "studio-config-latest"
+                               or a name from GetBuiltinConfigurations, with or
+                               without "ocio://"
+    static IReadOnlyList<BuiltinColorConfiguration> GetBuiltinConfigurations()
+    static string BuiltinConfigurationsJson() / static string OpenColorIOVersion
+    bool IsBuiltin; string Location (absolute path or built-in name), Name,
+    Description, ProfileVersion
+    string SceneLinearColorSpace   the default source (a film); null without the role
+    string DefaultDisplay
+    IReadOnlyList<ColorDisplay> Displays   active displays, configuration order
+    IReadOnlyList<ColorLook> Looks; IReadOnlyList<string> ColorSpaces
+    IReadOnlyDictionary<string, string> Roles; string Json (the native description)
+    bool TryGetDisplay(string, out ColorDisplay) / TryGetLook(string, out ColorLook)
+    ColorProcessor CreateProcessor(string display, string view, string look = null,
+                                   string sourceColorSpace = null)
+ColorDisplay   string Name, DefaultView; IReadOnlyList<ColorView> Views;
+               bool TryGetView(string, out ColorView)
+ColorView      string Name, ViewTransform, ColorSpace, Looks (the view's own);
+               IReadOnlyList<string> OfferedLooks (what Blender's panel offers)
+ColorLook      string Name (full, e.g. "AgX - Punchy"), ProcessSpace,
+               View (Blender's "<view> - <name>" owner, or null)
+BuiltinColorConfiguration   string Name, DisplayName; bool IsRecommended, IsDefault
+ColorProcessor : IDisposable
+    ColorProcessor(ColorConfiguration, string display, string view,
+                   string look = null, string sourceColorSpace = null)
+                               null or empty display/view: the defaults; look
+                               null, empty or "None": no look (the view's own
+                               looks then apply); source: the scene_linear role
+    void Apply(Span<float> pixels, int width, int height, int components)
+    void Apply(Span<float> pixels, int width, int height, int components, int stride)
+                               components 3 or 4 (the 4th float is never read or
+                               written); stride in floats; thread-safe: apply row
+                               bands in parallel (Parallel.For) for speed
+    string SourceColorSpace, Display, View, Look, LookProcessSpace, ViewLooks,
+    CacheId (equal ids transform identically), Json; bool IsLookApplied, IsNoOp
+
+Rules:
+- Names are exact and case-sensitive. An unknown display, view, look, colour
+  space, file or built-in name throws NativeFailure with
+  NativeStatus.NotFound; the message names the value and lists the valid ones
+  (all of them are on the configuration's members).
+- Blender's panel offers a view only some looks (ColorView.OfferedLooks: AgX
+  gets "AgX - Punchy" and its siblings, Standard and Filmic the contrast
+  looks). The processor accepts any look; only an offered one reproduces a
+  Blender choice.
+- Independent of CyclesHost.ConfigureColor and of every scene: open, use and
+  dispose them at any time, on any thread, even inside render callbacks.
+- Disposing a configuration leaves its processors working. Dispose processors
+  when done; a disposed processor throws ObjectDisposedException.
+- A native host built before these functions makes Open, OpenBuiltin and
+  GetBuiltinConfigurations throw NotSupportedException: use a platform package
+  of the same release as the Core package.
+- Values are not clamped beyond what the transform does (an SDR view keeps its
+  output in 0..1; Standard does not clamp highlights) and alpha is never
+  touched; quantizing, dithering and file encoding are CodeBrix.Imaging's.
+
+DISPLAY IMAGES THROUGH CODEBRIX.IMAGING (VIEW TRANSFORMS, PROVISIONAL)
+---------------------------------------------------------------------
+The usual way from a film to a PNG: wrap it with FilmBuffer.ToSceneLinearFilm()
+(no copy) and hand it to CodeBrix.Imaging's ViewTransform, which flips the rows
+to top-down, divides premultiplied colour by alpha, applies exposure, the view
+transform, dither and 8- or 16-bit quantizing, and tags the image with the
+transform that made it.
+
+Built-in AgX (CodeBrix.Imaging's clean-room AgX: very close to Blender's AgX,
+not bit-exact; needs no files and no native colour code):
+
+    using CodeBrix.Imaging;
+    using CodeBrix.Imaging.ViewTransforms;
+    using CodeBrix.Imaging.ViewTransforms.Agx;
+    using ImagingImage = CodeBrix.Imaging.Image;
+
+    using ImagingImage png = ViewTransform.AgX(film.ToSceneLinearFilm(), new AgxOptions());
+    png.SaveAsPng("render.png");      // 8-bit sRGB, dithered; AgxOptions: Look, Display, BitDepth, Dither
+
+Blender's exact look: OpenColorIO with Blender's own configuration, through
+this package's provider. CodeBrix never ships Blender's configuration or LUTs:
+the user supplies the path of a config.ocio from their own Blender install
+(<blender>/<version>/datafiles/colormanagement/config.ocio) and keeps that WHOLE
+folder together, because the configuration finds its LUTs (luts/, filmic/)
+through its search_path, relative to the file. Copying config.ocio alone does
+not work.
+
+    using CodeBrix.Graphics3D.Cycles.ViewTransforms;
+    using CodeBrix.Imaging.ViewTransforms.Providers;
+
+    OpenColorIOProvider.Register();          // once, explicitly; idempotent
+    var request = new ColorTransformRequest
+    {
+        ProviderId = OpenColorIOProvider.ProviderId,   // "codebrix.cycles.ocio"
+        Source = blenderConfigOcio,          // path, or "ocio://<built-in>"
+        Display = "sRGB", View = "AgX", Look = "AgX - Punchy",   // or "Punchy"
+    };
+    using ImagingImage png = ViewTransform.Apply(film.ToSceneLinearFilm(), request,
+        ExternalProviderPolicy.RequireExternal,
+        new AgxOptions { BitDepth = OutputBitDepth.Bits16, Dither = false });
+    // png.Metadata.ColorTransformTag: ProviderId, TransformName (OpenColorIO
+    // version, config file name, display, view, look, source), IsFallback,
+    // FallbackReason
+
+POLICY. ExternalProviderPolicy.PreferExternal falls back to the built-in AgX
+(built from the AgxOptions you pass) when the provider is not registered, is
+unavailable (no native host, or one built before the colour functions) or
+fails (unknown file or name); the fallback is never silent: the image's
+ColorTransformTag has IsFallback = true and the reason, which carries the
+native message listing the valid names. RequireExternal throws
+ColorManagementException (InnerException: the NativeFailure) instead. Check
+ColorManagement.GetCapabilities() for "codebrix.cycles.ocio (available:
+OpenColorIO x.y.z in codebrix_cycles_host)".
+
+OpenColorIOProvider : IColorManagementProvider   (thread-safe)
+    const string ProviderId = "codebrix.cycles.ocio"; DefaultSource = "ocio://default"
+    const string SourceColorSpaceSetting = "sourceColorSpace",
+                 OfferedLooksOnlySetting = "offeredLooksOnly",
+                 OutputEncodingSetting = "outputEncoding"   (Settings keys)
+    static OpenColorIOProvider Register()   registers the shared provider
+                               (nothing registers by itself: no module
+                               initializer, reflection or scanning)
+    OpenColorIOProvider()      an instance with its own cache, to register by
+                               hand (ColorManagement.Register) or use directly
+    bool IsAvailable; string Detail   never throw; Detail is "OpenColorIO
+                               <version> in codebrix_cycles_host" or the reason
+    IColorTransform CreateTransform(ColorTransformRequest)
+    OpenColorIOTransform CreateTransform(string source, string display = null,
+        string view = null, string look = null, string sourceColorSpace = null)
+                               the same without the registry (cached)
+    void ClearCache()
+    static DisplayEncoding GetOutputEncoding(string displayColorSpace)
+    static DisplayEncoding GetOutputEncoding(ColorConfiguration, string display, string view)
+OpenColorIOTransform : IColorTransform
+    static OpenColorIOTransform Create(ColorConfiguration, string display = null,
+        string view = null, string look = null, string sourceColorSpace = null)
+                               uncached, from an open configuration
+    OpenColorIOTransform(ColorProcessor, DisplayEncoding, string configurationName = null)
+                               wraps a processor you own
+    string ProviderId, Name, ConfigurationName; DisplayEncoding OutputEncoding;
+    ColorProcessor Processor (shared by the provider's cache: never dispose it);
+    void Apply(Span<float> pixels, int width, int height, int stride)
+
+Request mapping:
+- Source: a config.ocio or .ocioz path, or "ocio://" + a built-in name
+  ("ocio://default", "ocio://cg-config-latest", ...). Null or empty:
+  "ocio://default", OpenColorIO's default built-in configuration (ACES).
+- Display, View: names; null or empty for the configuration's default display
+  and that display's default view.
+- Look: a look's full name ("AgX - Punchy"); null, empty or "None": no look. A
+  short name that is not itself a look ("Punchy") stands for
+  "<view> - <name>", as Blender's panel shows it.
+- Settings (any other key throws ArgumentException):
+  sourceColorSpace   the film's colour space; default: "Linear Rec.709 (sRGB)"
+                     in OpenColorIO's built-in configurations (their
+                     scene_linear role is ACEScg), otherwise the scene_linear
+                     role (Blender: Linear Rec.709, the space of a film)
+  offeredLooksOnly   "true": accept only a look Blender offers for the view
+                     (ColorView.OfferedLooks), so the result is always a choice
+                     Blender can make; default "false": any look of the
+                     configuration
+  outputEncoding     "Srgb", "DisplayP3" or "Other": overrides the rule below
+- Unknown file, configuration, display, view, look or colour space: throws
+  NativeFailure (NativeStatus.NotFound) whose message lists the valid values.
+
+OutputEncoding rule (the DisplayEncoding the transform reports to
+CodeBrix.Imaging and the image tag): by the colour space the view writes (for
+a shared view written "<USE_DISPLAY_NAME>", the display's name): "sRGB" and
+"sRGB - Display" are Srgb, "Display P3" and "Display P3 - Display" are
+DisplayP3 (both with the piecewise sRGB curve); every other name (Rec.1886,
+Rec.2020, HDR displays, log or data views such as Filmic Log and Raw, and any
+name this list does not know) is Other. Names are compared exactly.
+
+Caching: equal requests for an unchanged configuration file return the same
+OpenColorIOTransform (one parsed configuration, one processor), so asking per
+frame is cheap. A configuration file whose last write time or size changed is
+read again; LUT files it names are not checked: call ClearCache after changing
+one. Transforms already handed out keep working after ClearCache.
+
+Without the registry: OpenColorIOTransform.Create(configuration, "sRGB", "AgX")
+(a new processor, released when the transform is no longer reachable), then
+ViewTransform.Apply(film.ToSceneLinearFilm(), transform, options).
+
 CALLBACKS AND THREADING
 -----------------------
 RenderEventReceived and IntermediateFilmReceived handlers and RenderAsync
@@ -1628,7 +1863,20 @@ COMMON PITFALLS TO AVOID
   choose CyclesBackend.CpuReference explicitly when you want the CPU.
 - CALLING ConfigureColor WHILE A HOST EXISTS. Color configuration is
   process-wide; it fails with NotReady while any scene, host or in-flight call
-  is alive. Configure first, then create scenes.
+  is alive. Configure first, then create scenes. (It sets the colour spaces
+  of textures only. ColorConfiguration and ColorProcessor, the view transforms
+  of COLOR MANAGEMENT, are separate and work at any time.)
+- APPLYING A VIEW TRANSFORM TO PREMULTIPLIED COLOUR. A film is premultiplied;
+  ColorProcessor.Apply passes alpha through and transforms colour as given.
+  Divide RGB by alpha first where alpha is neither 0 nor 1 (as Blender does),
+  or the edges of a transparent film are graded as darker colours.
+  ViewTransform with film.ToSceneLinearFilm() does this for you.
+- COPYING ONLY config.ocio. Blender's configuration finds its LUTs through its
+  search_path; keep the whole colormanagement folder, and point Source at the
+  config.ocio inside it.
+- EXPECTING THE BUILT-IN AGX TO BE BLENDER'S PIXELS. CodeBrix.Imaging's AgX is
+  a clean-room transform, very close but not identical; for Blender's exact
+  output use the OpenColorIO provider with Blender's configuration.
 - MIXING NODES BETWEEN SCENES. Nodes and images belong to the scene that
   created them; assigning one to another scene throws ArgumentException (or a
   NativeFailure with Invalid on the low-level tiers).
@@ -1950,6 +2198,9 @@ WHAT THIS PACKAGE DOES NOT DO
 =============================
 - It does not encode or decode image or video files (PNG, JPEG, JPEG XL, TIFF,
   EXR, ...). It accepts and returns raw pixel buffers; use CodeBrix.Imaging.
+- It does not ship Blender's colour configuration or LUTs. The OpenColorIO
+  provider reads the configuration the user points it at; without one it has
+  OpenColorIO's built-in (ACES) configurations, not Blender's AgX.
   For textures you would rather not hold whole, a tiled image
   (CyclesScene.CreateTiledImage, provisional) asks your reader for the tiles
   and mip levels a render samples.
@@ -2043,6 +2294,13 @@ Catalogue:     NodeType.Find("principled_bsdf").Inputs
 By name:       scene.Host.SetFloats(node.Handle, "socket", [..]);
 Raw ABI:       CyclesAbi.Create(Backend.CpuReference, 1, out ulong host); ... CyclesAbi.Destroy(host);
 Errors:        catch (CyclesException e) when (e.NativeStatus == NativeStatus.Unsupported)
+View transform: using ColorConfiguration c = ColorConfiguration.Open(blenderConfigOcio);
+               using ColorProcessor p = c.CreateProcessor("sRGB", "AgX"); p.Apply(rgba, w, h, 4);
+Display image: ViewTransform.AgX(film.ToSceneLinearFilm(), new AgxOptions()).SaveAsPng(path);
+Blender look:  OpenColorIOProvider.Register(); ViewTransform.Apply(film.ToSceneLinearFilm(),
+                   new ColorTransformRequest { ProviderId = OpenColorIOProvider.ProviderId,
+                   Source = blenderConfigOcio, Display = "sRGB", View = "AgX" },
+                   ExternalProviderPolicy.RequireExternal, new AgxOptions())
 
 Target: .NET 10 or later
 License: Apache-2.0

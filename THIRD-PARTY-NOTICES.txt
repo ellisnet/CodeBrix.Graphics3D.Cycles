@@ -12,7 +12,7 @@ Current repository source and retained evidence, all 19 imported dependency snap
 Cycles 5.3.0 (b3f6262640f1a2f2d10b55b6ffccbf310ce0f981)
 Origin: https://github.com/blender/cycles.git
 Selected license: Apache-2.0 AND BSD-3-Clause AND MIT AND Zlib AND LicenseRef-Public-Domain
-Use: Filtered vendored native host, CPU reference and derived WGSL kernels. Registration, OCIO cache-identity and Android platform adaptations are generated from reviewed local snapshots by native/tools/build_cycles.py and build_cycles_android.py. Inventory: third_party/cycles-import.json.
+Use: Filtered vendored native host, CPU reference and derived WGSL kernels. Registration and Android platform adaptations are generated from reviewed local snapshots by native/tools/build_cycles.py and build_cycles_android.py. Inventory: third_party/cycles-import.json.
 Attribution: Blender Foundation, Blender Authors, NVIDIA, Intel, Sony Pictures Imageworks, Larry Gritz, Industrial Light & Magic, Francois Beaune and appleseedhq, Inigo Quilez, Aladdin Enterprises, Lukas Hosek, Alexander Wilkie, Fernando Garcia Linan; exact notices retained per file. Two quaternion-to-rotation functions of util/math_float3x3.h are marked as adopted from Ceres Solver (Copyright Google Inc., BSD-3-Clause); its notice is supplied here because the file does not carry it. Public-domain adaptations also credit Austin Appleby (MurmurHash3), Fabian Giesen (half conversion) and NVIDIA Mesh Tools; complete retained comment notices are included.
 Pinned revision: b3f6262640f1a2f2d10b55b6ffccbf310ce0f981 (tag v5.3.0)
 Conditions: Filtered manifest in cycles-import.json; independent Apache-2.0 atomics and build adapter. Historical notice inventory describes excluded upstream files; those implementation files are not imported.
@@ -28,13 +28,13 @@ Conditions: Full per-file grants, embedded variants, modifications and exclusion
 Retained file/license forms: (BSD-3-Clause AND Apache-2.0) AND Apache-2.0; (BSD-3-Clause AND Apache-2.0) AND BSD-3-Clause; (BSD-3-Clause AND Apache-2.0) AND Zlib; Apache-2.0; Apache-2.0 AND (Apache-2.0 AND Unlicense); Apache-2.0 AND (BSD-3-Clause AND Apache-2.0); Apache-2.0 AND (LicenseRef-Public-Domain AND CC0-1.0); Apache-2.0 AND BSD-3-Clause; Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MIT AND BSL-1.0 AND Zlib AND Unlicense AND LicenseRef-Public-Domain; Apache-2.0 AND BSD-3-Clause AND MIT; Apache-2.0 AND CC0-1.0; Apache-2.0 AND MIT AND BSD-2-Clause AND LicenseRef-Public-Domain; Apache-2.0 AND MIT AND Zlib AND BSD-3-Clause; Apache-2.0 AND NCSA; Apache-2.0 AND Unlicense; BSD-2-Clause; BSD-3-Clause; BSD-3-Clause AND (BSD-3-Clause AND Apache-2.0); BSD-3-Clause AND Apache-2.0; CC-BY-4.0; CC-BY-4.0 AND Apache-2.0 AND (Apache-2.0 AND CC-BY-4.0 AND BSD-3-Clause); CC0-1.0; LicenseRef-Public-Domain; LicenseRef-Public-Domain AND (MIT OR Unlicense); LicenseRef-Public-Domain AND Unlicense; MIT; MIT AND Apache-2.0
 Notices: third_party/deps/oiio/LICENSE.md, third_party/deps/oiio/THIRD-PARTY.md, third_party/licenses/source-notices-oiio.txt, third_party/licenses/CC-BY-4.0.txt
 
-OpenColorIO 2.4.2
+OpenColorIO 2.5.2
 Origin: https://github.com/AcademySoftwareFoundation/OpenColorIO.git
 Selected license: BSD-3-Clause
 Use: Reviewed source snapshot in third_party/deps/ocio; built from this repository for the current Linux native proof.
 Attribution: Contributors to the OpenColorIO Project.
-Pinned revision: 6918fad3f5d22ac3ef2397c754bf4268c2b58dd0
-Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
+Pinned revision: c52966a6677723d5bd2dbef0ccec3fed9cbc3790
+Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and third_party/ocio-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
 Retained file/license forms: BSD-2-Clause; BSD-3-Clause; BSD-3-Clause AND (BSD-3-Clause AND BSD-2-Clause); BSD-3-Clause AND LicenseRef-SunSoft-Permissive; CC-BY-4.0; CC-BY-4.0 AND BSD-3-Clause
 Notices: third_party/deps/ocio/LICENSE, third_party/licenses/source-notices-ocio.txt, third_party/licenses/CC-BY-4.0.txt
 
@@ -68,24 +68,24 @@ Conditions: Full per-file grants, embedded variants, modifications and exclusion
 Retained file/license forms: BSD-3-Clause
 Notices: third_party/deps/pystring/LICENSE, third_party/licenses/source-notices-pystring.txt
 
-yaml-cpp 0.7.0
+yaml-cpp 0.8.0
 Origin: https://github.com/jbeder/yaml-cpp.git
 Selected license: MIT
 Use: Reviewed source snapshot in third_party/deps/yaml-cpp; built from this repository for the current Linux native proof.
 Attribution: Jesse Beder.
-Pinned revision: 0579ae3d976091d7d664aa9d2527e0d0cff25763
-Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
+Pinned revision: f7320141120f720aecc4c32be25586e7da9eb978
+Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and third_party/yaml-cpp-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
 Retained file/license forms: MIT
 Notices: third_party/deps/yaml-cpp/LICENSE, third_party/licenses/source-notices-yaml-cpp.txt
 
-minizip-ng 3.0.7
+minizip-ng 4.0.10
 Origin: https://github.com/zlib-ng/minizip-ng.git
 Selected license: Zlib
 Use: Reviewed source snapshot in third_party/deps/minizip; built from this repository for the current Linux native proof.
 Attribution: Gilles Vollant, Mathias Svensson, Nathan Moinvaziri and contributors.
-Pinned revision: 241428886216f0f0efd6926efcaaaa13794e51bd
-Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
-Retained file/license forms: Zlib; Zlib AND LicenseRef-Public-Domain
+Pinned revision: f3ed731e27a97e30dffe076ed5e0537daae5c1bd
+Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and third_party/minizip-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
+Retained file/license forms: Zlib
 Notices: third_party/deps/minizip/LICENSE, third_party/licenses/source-notices-minizip.txt
 
 Embedded OIIO utilities, codecs, noise data and LLVM-derived function_view OIIO 2.5.18.0 / pugixml 1.12
@@ -258,10 +258,10 @@ Use: External test-only glTF scene preparation; no managed dependency in native 
 Attribution: Vicente Penades; Jeremy Ellis and contributors.
 Notices: third_party/licenses/Gltf2-THIRD-PARTY-NOTICES.txt
 
-CodeBrix.Imaging.ApacheLicenseForever 1.0.290.858
+CodeBrix.Imaging.ApacheLicenseForever 1.0.335.485
 Origin: https://github.com/ellisnet/CodeBrix.Imaging
 Selected license: Apache-2.0
-Use: External glTF example tool (tools/gltf) and managed tests only: decodes glTF texture images (PNG, JPEG) to RGBA8 for the Cycles image API; not referenced by the library, its NuGet package or the native renderer.
+Use: Managed dependency of the library and its Core NuGet package (exact version, declared by the package; a separate package with its own notices, nothing of it is bundled): the OpenColorIO colour-management provider implements its view-transform interfaces and FilmBuffer.ToSceneLinearFilm returns its film type. Also used by the glTF example tool (tools/gltf) and the managed tests to decode glTF texture images (PNG, JPEG) to RGBA8 for the Cycles image API. Not used by the native renderer.
 Attribution: Jeremy Ellis and contributors; Six Labors and the other authors listed in the package notices.
 Notices: third_party/licenses/CodeBrix.Imaging-THIRD-PARTY-NOTICES.txt
 
@@ -283,12 +283,12 @@ Conditions: Full per-file grants, embedded variants, modifications and exclusion
 Retained file/license forms: (libtiff) AND Apache-2.0; BSD-2-Clause AND BSD-2-Clause-Views; BSD-3-Clause; MIT; libtiff
 Notices: third_party/deps/tiff/LICENSE.md, third_party/licenses/source-notices-tiff.txt
 
-SampleICC, xxHash and OCIO built-in configurations As embedded in OpenColorIO 2.4.2
+SampleICC, xxHash and OCIO built-in configurations As embedded in OpenColorIO 2.5.2
 Origin: https://github.com/AcademySoftwareFoundation/OpenColorIO.git
 Selected license: BSD-3-Clause AND BSD-2-Clause AND LicenseRef-SunSoft-Permissive
-Use: SampleICC 1.2.6-derived profile headers, xxHash and six built-in OCIO configuration resources. No external color configuration is silently imported.
+Use: SampleICC 1.2.6-derived profile headers, xxHash and the built-in OCIO configuration resources. No external color configuration is silently imported.
 Attribution: International Color Consortium; Heidelberger Druckmaschinen AG; SunSoft, Inc.; Yann Collet; contributors to OpenColorIO and its built-in ACES configurations.
-Pinned revision: 6918fad3f5d22ac3ef2397c754bf4268c2b58dd0
+Pinned revision: c52966a6677723d5bd2dbef0ccec3fed9cbc3790
 Conditions: ICC Software License 0.2 is a BSD-style grant; preserve companion header and original SunSoft permission/non-endorsement notices. See source notice supplement.
 Notices: third_party/deps/ocio/LICENSE, third_party/licenses/source-notices-ocio.txt
 
@@ -306,7 +306,7 @@ Use: Preserves earlier development provenance, including descriptions of unused/
 Attribution: Original component authors as listed in each retained distribution inventory.
 Notices: third_party/licenses/Boost-Debian-copyright.txt, third_party/licenses/libc6-Debian-copyright.txt, third_party/licenses/libexpat1-Debian-copyright.txt, third_party/licenses/libgcc-s1-Debian-copyright.txt, third_party/licenses/libimath-3-1-29t64-Debian-copyright.txt, third_party/licenses/libjpeg62-turbo-Debian-copyright.txt, third_party/licenses/libopenexr-3-1-30-Debian-copyright.txt, third_party/licenses/libpng16-16t64-Debian-copyright.txt, third_party/licenses/libstdc++6-Debian-copyright.txt, third_party/licenses/libtbb12-Debian-copyright.txt, third_party/licenses/libzstd1-Debian-copyright.txt, third_party/licenses/pugixml-Debian-copyright.txt, third_party/licenses/zlib1g-Debian-copyright.txt
 
-OpenImageIO and OpenColorIO documentation Pinned OIIO 2.5.18.0 / OCIO 2.4.2 snapshots
+OpenImageIO and OpenColorIO documentation Pinned OIIO 2.5.18.0 / OCIO 2.5.2 snapshots
 Origin: https://github.com/AcademySoftwareFoundation
 Selected license: CC-BY-4.0
 Use: Unmodified upstream documentation files carrying CC-BY-4.0 notices. This license is not used for implementation code.
@@ -6480,7 +6480,7 @@ third_party/licenses/source-notices-ocio.txt
 
 Source notice supplement for ocio
 Origin: https://github.com/AcademySoftwareFoundation/OpenColorIO.git
-Pin: 6918fad3f5d22ac3ef2397c754bf4268c2b58dd0
+Pin: c52966a6677723d5bd2dbef0ccec3fed9cbc3790
 Collected verbatim comment blocks from the reviewed snapshot.
 Identical notices are grouped; original source notices remain intact.
 Complete component license texts and selected licenses are in the root notices.
@@ -6862,6 +6862,7 @@ third_party/deps/ocio/src/OpenColorIO/Logging.h
 third_party/deps/ocio/src/OpenColorIO/Look.cpp
 third_party/deps/ocio/src/OpenColorIO/LookParse.cpp
 third_party/deps/ocio/src/OpenColorIO/LookParse.h
+third_party/deps/ocio/src/OpenColorIO/LutLimits.h
 third_party/deps/ocio/src/OpenColorIO/MathUtils.cpp
 third_party/deps/ocio/src/OpenColorIO/MathUtils.h
 third_party/deps/ocio/src/OpenColorIO/Mutex.h
@@ -6906,6 +6907,12 @@ third_party/deps/ocio/src/OpenColorIO/apphelpers/LegacyViewingPipeline.cpp
 third_party/deps/ocio/src/OpenColorIO/apphelpers/LegacyViewingPipeline.h
 third_party/deps/ocio/src/OpenColorIO/apphelpers/MixingHelpers.cpp
 third_party/deps/ocio/src/OpenColorIO/apphelpers/MixingHelpers.h
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/MergeConfigsHelpers.cpp
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/MergeConfigsHelpers.h
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/OCIOMYaml.cpp
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/OCIOMYaml.h
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/SectionMerger.cpp
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/SectionMerger.h
 third_party/deps/ocio/src/OpenColorIO/builtinconfigs/BuiltinConfigRegistry.cpp
 third_party/deps/ocio/src/OpenColorIO/builtinconfigs/BuiltinConfigRegistry.h
 third_party/deps/ocio/src/OpenColorIO/builtinconfigs/CGConfig.cpp
@@ -7001,6 +7008,16 @@ third_party/deps/ocio/src/OpenColorIO/ops/gamma/GammaOpGPU.cpp
 third_party/deps/ocio/src/OpenColorIO/ops/gamma/GammaOpGPU.h
 third_party/deps/ocio/src/OpenColorIO/ops/gamma/GammaOpUtils.cpp
 third_party/deps/ocio/src/OpenColorIO/ops/gamma/GammaOpUtils.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurve.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurve.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOp.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOp.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpCPU.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpCPU.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpData.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpData.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpGPU.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpGPU.h
 third_party/deps/ocio/src/OpenColorIO/ops/gradingprimary/GradingPrimary.cpp
 third_party/deps/ocio/src/OpenColorIO/ops/gradingprimary/GradingPrimary.h
 third_party/deps/ocio/src/OpenColorIO/ops/gradingprimary/GradingPrimaryOp.cpp
@@ -7111,6 +7128,8 @@ third_party/deps/ocio/src/OpenColorIO/transforms/FileTransform.cpp
 third_party/deps/ocio/src/OpenColorIO/transforms/FileTransform.h
 third_party/deps/ocio/src/OpenColorIO/transforms/FixedFunctionTransform.cpp
 third_party/deps/ocio/src/OpenColorIO/transforms/FixedFunctionTransform.h
+third_party/deps/ocio/src/OpenColorIO/transforms/GradingHueCurveTransform.cpp
+third_party/deps/ocio/src/OpenColorIO/transforms/GradingHueCurveTransform.h
 third_party/deps/ocio/src/OpenColorIO/transforms/GradingPrimaryTransform.cpp
 third_party/deps/ocio/src/OpenColorIO/transforms/GradingPrimaryTransform.h
 third_party/deps/ocio/src/OpenColorIO/transforms/GradingRGBCurveTransform.cpp
@@ -7589,10 +7608,6 @@ third_party/deps/ocio/share/cmake/modules/Findyaml-cpp.cmake
 # Global targets defined by this module:
 #   yaml-cpp::yaml-cpp
 #
-# For compatibility with the upstream CMake package, the following variables and targets are defined:
-#   YAML_CPP_LIBRARIES      - Libraries to link against yaml-cpp
-#   YAML_CPP_INCLUDE_DIR    - Include directory
-#
 # Usually CMake will use the dynamic library rather than static, if both are present. 
 # In this case, you may set yaml-cpp_STATIC_LIBRARY to ON to request use of the static one. 
 # If only the static library is present (such as when OCIO builds the dependency), then the option 
@@ -7811,12 +7826,7 @@ third_party/deps/ocio/share/cmake/modules/install/Installyaml-cpp.cmake
 #   yaml-cpp_VERSION        - Library's version
 #
 # Global targets defined by this module:
-#   yaml-cpp::yaml-cpp         
-#
-# For compatibility with the upstream CMake package, the following variables and targets are defined:
-#   yaml-cpp::yaml-cpp      - Alias of the yaml-cpp target
-#   YAML_CPP_LIBRARIES      - Libraries to link against yaml-cpp
-#   YAML_CPP_INCLUDE_DIR    - Include directory
+#   yaml-cpp::yaml-cpp
 #
 
 Sources:
@@ -8355,7 +8365,7 @@ third_party/licenses/source-notices-yaml-cpp.txt
 
 Source notice supplement for yaml-cpp
 Origin: https://github.com/jbeder/yaml-cpp.git
-Pin: 0579ae3d976091d7d664aa9d2527e0d0cff25763
+Pin: f7320141120f720aecc4c32be25586e7da9eb978
 Collected verbatim comment blocks from the reviewed snapshot.
 Identical notices are grouped; original source notices remain intact.
 Complete component license texts and selected licenses are in the root notices.
@@ -8388,7 +8398,7 @@ third_party/licenses/source-notices-minizip.txt
 
 Source notice supplement for minizip
 Origin: https://github.com/zlib-ng/minizip-ng.git
-Pin: 241428886216f0f0efd6926efcaaaa13794e51bd
+Pin: f3ed731e27a97e30dffe076ed5e0537daae5c1bd
 Collected verbatim comment blocks from the reviewed snapshot.
 Identical notices are grouped; original source notices remain intact.
 Complete component license texts and selected licenses are in the root notices.
@@ -8396,12 +8406,18 @@ Complete component license texts and selected licenses are in the root notices.
 Sources:
 third_party/deps/minizip/CMakeLists.txt
 
-#***************************************************************************
-# Copyright (C) 2017-2020 Nathan Moinvaziri
-#                         https://github.com/zlib-ng/minizip-ng
-# Copyright (C)      2016 Matthias Schmieder
-#                         schmieder.matthias@gmail.com
-#***************************************************************************
+# minizip-ng project
+#
+# Copyright (C) Nathan Moinvaziri
+#   https://github.com/zlib-ng/minizip-ng
+# Copyright (C) 2016 Matthias Schmieder
+#   schmieder.matthias@gmail.com
+
+Sources:
+third_party/deps/minizip/cmake/detect-sanitizer.cmake
+
+# detect-sanitizer.cmake -- Detect supported compiler sanitizer flags
+# Licensed under the Zlib license, see LICENSE.md for details
 
 Sources:
 third_party/deps/minizip/minigzip.c
@@ -8409,7 +8425,7 @@ third_party/deps/minizip/minigzip.c
 /* minigzip.c
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8422,7 +8438,7 @@ third_party/deps/minizip/minizip.c
 /* minizip.c
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 1998-2010 Gilles Vollant
      https://www.winimage.com/zLibDll/minizip.html
@@ -8437,38 +8453,8 @@ third_party/deps/minizip/mz.h
 /* mz.h -- Errors codes, zip flags and magic
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
-
-   This program is distributed under the terms of the same license as zlib.
-   See the accompanying LICENSE file for the full text of the license.
-*/
-
-Sources:
-third_party/deps/minizip/mz_compat.c
-
-/* mz_compat.c -- Backwards compatible interface for older versions
-   part of the minizip-ng project
-
-   Copyright (C) 2010-2021 Nathan Moinvaziri
-     https://github.com/zlib-ng/minizip-ng
-   Copyright (C) 1998-2010 Gilles Vollant
-     https://www.winimage.com/zLibDll/minizip.html
-
-   This program is distributed under the terms of the same license as zlib.
-   See the accompanying LICENSE file for the full text of the license.
-*/
-
-Sources:
-third_party/deps/minizip/mz_compat.h
-
-/* mz_compat.h -- Backwards compatible interface for older versions
-   part of the minizip-ng project
-
-   Copyright (C) 2010-2021 Nathan Moinvaziri
-     https://github.com/zlib-ng/minizip-ng
-   Copyright (C) 1998-2010 Gilles Vollant
-     https://www.winimage.com/zLibDll/minizip.html
 
    This program is distributed under the terms of the same license as zlib.
    See the accompanying LICENSE file for the full text of the license.
@@ -8480,7 +8466,7 @@ third_party/deps/minizip/mz_crypt.c
 /* mz_crypt.c -- Crypto/hash functions
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8493,7 +8479,7 @@ third_party/deps/minizip/mz_crypt.h
 /* mz_crypt.h -- Crypto/hash functions
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8506,7 +8492,7 @@ third_party/deps/minizip/mz_crypt_apple.c
 /* mz_crypt_apple.c -- Crypto/hash functions for Apple
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8519,7 +8505,7 @@ third_party/deps/minizip/mz_crypt_openssl.c
 /* mz_crypt_openssl.c -- Crypto/hash functions for OpenSSL
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8527,12 +8513,12 @@ third_party/deps/minizip/mz_crypt_openssl.c
 */
 
 Sources:
-third_party/deps/minizip/mz_crypt_win32.c
+third_party/deps/minizip/mz_crypt_winvista.c
 
-/* mz_crypt_win32.c -- Crypto/hash functions for Windows
+/* mz_crypt_winrt.c -- Crypto/hash functions for Windows Vista or later
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) 2010-2022 Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8540,9 +8526,17 @@ third_party/deps/minizip/mz_crypt_win32.c
 */
 
 Sources:
-third_party/deps/minizip/mz_crypt_win32.c
+third_party/deps/minizip/mz_crypt_winxp.c
 
-/* Adapted from RFC4634 &Igor Pavlov's 2010 public domain implementation */
+/* mz_crypt_win32.c -- Crypto/hash functions for Windows XP
+   part of the minizip-ng project
+
+   Copyright (C) Nathan Moinvaziri
+     https://github.com/zlib-ng/minizip-ng
+
+   This program is distributed under the terms of the same license as zlib.
+   See the accompanying LICENSE file for the full text of the license.
+*/
 
 Sources:
 third_party/deps/minizip/mz_os.c
@@ -8550,7 +8544,7 @@ third_party/deps/minizip/mz_os.c
 /* mz_os.c -- System functions
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 1998-2010 Gilles Vollant
      https://www.winimage.com/zLibDll/minizip.html
@@ -8565,7 +8559,7 @@ third_party/deps/minizip/mz_os.h
 /* mz_os.h -- System functions
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8578,7 +8572,7 @@ third_party/deps/minizip/mz_os_posix.c
 /* mz_os_posix.c -- System functions for posix
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8591,7 +8585,7 @@ third_party/deps/minizip/mz_os_win32.c
 /* mz_os_win32.c -- System functions for Windows
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8604,7 +8598,7 @@ third_party/deps/minizip/mz_strm.c
 /* mz_strm.c -- Stream interface
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8617,7 +8611,7 @@ third_party/deps/minizip/mz_strm.h
 /* mz_strm.h -- Stream interface
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8632,7 +8626,7 @@ third_party/deps/minizip/mz_strm_buf.c
 
    This version of ioapi is designed to buffer IO.
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8647,7 +8641,7 @@ third_party/deps/minizip/mz_strm_buf.h
 
    This version of ioapi is designed to buffer IO.
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8660,7 +8654,7 @@ third_party/deps/minizip/mz_strm_bzip.c
 /* mz_strm_bzip.c -- Stream for bzip inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8673,7 +8667,7 @@ third_party/deps/minizip/mz_strm_bzip.h
 /* mz_strm_bzip.h -- Stream for bzip inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8686,7 +8680,7 @@ third_party/deps/minizip/mz_strm_libcomp.c
 /* mz_strm_libcomp.c -- Stream for apple compression
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8699,7 +8693,7 @@ third_party/deps/minizip/mz_strm_libcomp.h
 /* mz_strm_libcomp.h -- Stream for apple compression
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8712,7 +8706,7 @@ third_party/deps/minizip/mz_strm_lzma.c
 /* mz_strm_lzma.c -- Stream for lzma inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8725,7 +8719,7 @@ third_party/deps/minizip/mz_strm_lzma.h
 /* mz_strm_lzma.h -- Stream for lzma inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as lzma.
@@ -8743,7 +8737,7 @@ third_party/deps/minizip/mz_strm_mem.c
 
    Based on Unzip ioapi.c version 0.22, May 19th, 2003
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 2003 Justin Fletcher
    Copyright (C) 1998-2003 Gilles Vollant
@@ -8759,7 +8753,7 @@ third_party/deps/minizip/mz_strm_mem.h
 /* mz_strm_mem.h -- Stream for memory access
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8772,7 +8766,7 @@ third_party/deps/minizip/mz_strm_os.h
 /* mz_sstrm_os.h -- Stream for filesystem access
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8785,7 +8779,7 @@ third_party/deps/minizip/mz_strm_os_posix.c
 /* mz_strm_posix.c -- Stream for filesystem access for posix/linux
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Modifications for Zip64 support
      Copyright (C) 2009-2010 Mathias Svensson
@@ -8803,7 +8797,7 @@ third_party/deps/minizip/mz_strm_os_win32.c
 /* mz_strm_win32.c -- Stream for filesystem access for windows
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 2009-2010 Mathias Svensson
      Modifications for Zip64 support
@@ -8821,7 +8815,7 @@ third_party/deps/minizip/mz_strm_pkcrypt.c
 /* mz_strm_pkcrypt.c -- Code for traditional PKWARE encryption
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
    Copyright (C) 1998-2005 Gilles Vollant
       Modifications for Info-ZIP crypting
@@ -8847,7 +8841,7 @@ third_party/deps/minizip/mz_strm_pkcrypt.h
 /* mz_strm_pkcrypt.h -- Code for traditional PKWARE encryption
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8860,7 +8854,7 @@ third_party/deps/minizip/mz_strm_split.c
 /* mz_strm_split.c -- Stream for split files
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8873,7 +8867,7 @@ third_party/deps/minizip/mz_strm_split.h
 /* mz_strm_split.h -- Stream for split files
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8886,7 +8880,7 @@ third_party/deps/minizip/mz_strm_wzaes.c
 /* mz_strm_wzaes.c -- Stream for WinZip AES encryption
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
    Copyright (C) 1998-2010 Brian Gladman, Worcester, UK
 
@@ -8900,7 +8894,7 @@ third_party/deps/minizip/mz_strm_wzaes.h
 /* mz_strm_wzaes.h -- Stream for WinZIP AES encryption
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8913,7 +8907,7 @@ third_party/deps/minizip/mz_strm_zlib.c
 /* mz_strm_zlib.c -- Stream for zlib inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8926,7 +8920,7 @@ third_party/deps/minizip/mz_strm_zlib.h
 /* mz_strm_zlib.h -- Stream for zlib inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8939,7 +8933,7 @@ third_party/deps/minizip/mz_strm_zstd.c
 /* mz_strm_zstd.c -- Stream for zstd compress/decompress
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
    Authors: Force Charlie
       https://github.com/fcharlie
@@ -8955,7 +8949,7 @@ third_party/deps/minizip/mz_strm_zstd.h
    Version 2.9.2, February 12, 2020
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -8968,7 +8962,7 @@ third_party/deps/minizip/mz_zip.c
 /* zip.c -- Zip manipulation
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 2009-2010 Mathias Svensson
      Modifications for Zip64 support
@@ -8988,7 +8982,7 @@ third_party/deps/minizip/mz_zip.h
 /* mz_zip.h -- Zip manipulation
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 2009-2010 Mathias Svensson
      Modifications for Zip64 support
@@ -9006,7 +9000,7 @@ third_party/deps/minizip/mz_zip_rw.c
 /* mz_zip_rw.c -- Zip reader/writer
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -9019,7 +9013,7 @@ third_party/deps/minizip/mz_zip_rw.h
 /* mz_zip_rw.h -- Zip reader/writer
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -105262,6 +105256,30 @@ For additional information, contact Bill Crow – billcrow@microsoft.com
 The grayscale_public_university fixture is by Arnold and Richter Cine
 Technik GmbH, under CC Attribution 3.0. The upstream fixture was converted
 to grayscale and lossy compression was applied.
+
+================================================================================
+View transforms (src/CodeBrix.Imaging/ViewTransforms)
+================================================================================
+
+The AgX view transform is original CodeBrix code written from the general,
+published description of the technique (an inset matrix toward the
+achromatic axis with per-primary rotation, per-channel log2 encoding over a
+range of stops, a parametric sigmoid with toe, shoulder and pivot, an outset
+matrix, and looks in the log domain). No code, configuration, matrix values,
+curves or LUTs were taken from Blender, OpenColorIO configurations, any AgX
+repository or any other project's AgX implementation. All matrices are
+derived at run time from CodeBrix's own parameters; the default parameter
+values were fitted numerically against output of Blender's AgX view used as
+a black box. CodeBrix.Imaging includes no third-party LUTs.
+
+Colour primaries, white points and the sRGB transfer function are taken from
+the published standards (ITU-R BT.709, ITU-R BT.2020, Display P3 / SMPTE EG
+432-1, IEC 61966-2-1). The look uses the slope / offset / power / saturation
+form of the ASC Color Decision List.
+
+The deterministic dither hashes pixel coordinates with the 32-bit finaliser
+of MurmurHash3 by Austin Appleby, which its author placed in the public
+domain. No notice is required; it is recorded here for provenance.
 
 ======================================================================
 parity/ASSETS.md

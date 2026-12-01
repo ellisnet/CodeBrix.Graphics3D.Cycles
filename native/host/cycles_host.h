@@ -18,8 +18,11 @@ typedef uint64_t CBCImage;
 /* CBC_HOST_METAL selects Cycles' own Metal device in Apple Silicon builds;
  * other builds return CBC_UNSUPPORTED for it. */
 enum { CBC_HOST_ABI = 1, CBC_HOST_WEBGPU = 1, CBC_HOST_CPU_REFERENCE = 2, CBC_HOST_METAL = 3 };
+/* CBC_NOT_FOUND (PROVISIONAL): a named item does not exist (the colour management functions at the end of this
+ * header: a configuration file or built-in configuration, a colour space, display, view or look); the message names
+ * it and, where they fit, the valid names. */
 enum { CBC_OK = 0, CBC_INVALID = 1, CBC_UNSUPPORTED = 2, CBC_FAILED = 3,
-       CBC_CANCELLED = 4, CBC_NOT_READY = 5, CBC_SMALL_BUFFER = 6 };
+       CBC_CANCELLED = 4, CBC_NOT_READY = 5, CBC_SMALL_BUFFER = 6, CBC_NOT_FOUND = 7 };
 /* PROVISIONAL (ABI.md "Progressive results"): flags and reserved2 are trailing fields; the library accepts struct_size
  * 32 (no flags) and 40. CBC_HOST_PROGRESSIVE_RESULTS creates the host's session with Cycles' display updates (background
  * scheduling, not headless) and sends CBC_EVENT_FILM events during its renders; other flag bits and a nonzero
@@ -206,7 +209,8 @@ int cbc_host_tier_config(const CBCTierConfig *config, const char *utf8_record_di
  * budget, warnings, compiled pipelines and the pipeline cache's state.
  * Serializes with rendering. */
 int cbc_host_device_report_json(CBCHost host, char *json, uint64_t capacity, uint64_t *required);
-/* Synchronous scene-linear RGBA, lower-left origin. Output changes only on success.
+/* Synchronous scene-linear RGBA with premultiplied alpha (colour already multiplied by alpha, which is coverage),
+ * lower-left origin. Output changes only on success.
  * All edits serialize with rendering. Cancel and destruction may run concurrently.
  * A requested WebGPU render never falls back to CPU rendering. */
 int cbc_host_render(CBCHost host, const CBCRenderConfig *config, float *rgba, uint64_t float_count);
@@ -272,13 +276,13 @@ int cbc_host_motion_positions(CBCHost host, CBCNode mesh, uint32_t steps, const 
 /* Render events. A callback runs on a native render thread or the thread that
  * called cbc_host_render, never concurrently with itself for the same host,
  * and only while cbc_host_render is executing. It must not call any cbc_host_
- * function other than cbc_host_error and cbc_host_version: such calls return
- * CBC_NOT_READY. Returning nonzero requests cancellation (cbc_host_render then
- * returns CBC_CANCELLED). message is UTF-8 and valid only during the call.
+ * function other than cbc_host_error, cbc_host_version and the colour management
+ * functions at the end of this header: such calls return CBC_NOT_READY.
+ * Returning nonzero requests cancellation (cbc_host_render then returns CBC_CANCELLED). message is UTF-8 and valid only during the call.
  * PROVISIONAL: CBC_EVENT_FILM, sent only by hosts created with
  * CBC_HOST_PROGRESSIVE_RESULTS during cbc_host_render (never a bake): film holds
  * width * height * 4 floats, the Combined film so far (scene-linear RGBA,
- * lower-left origin, zero outside a camera border, samples_done samples), valid
+ * premultiplied alpha, lower-left origin, zero outside a camera border, samples_done samples), valid
  * only during the call; film is NULL and width, height 0 for the other kinds.
  * struct_size is 56 with the trailing fields; read only fields that fit. */
 enum { CBC_EVENT_STATUS = 1, CBC_EVENT_PROGRESS = 2, CBC_EVENT_ERROR = 3, CBC_EVENT_FILM = 4 };
@@ -437,7 +441,7 @@ int cbc_host_tile_size(CBCHost host, uint32_t tile_size);
  * levels are 2 x 2 box reductions). Return 0, or nonzero to fail the render or bake (CBC_FAILED, naming the image, the
  * level and the rectangle). Called only during cbc_host_render and cbc_host_bake, on any native thread, never
  * concurrently with this host's other read and release callbacks; it must not call any cbc_host_ function other than
- * cbc_host_error and cbc_host_version (those calls return CBC_NOT_READY). */
+ * cbc_host_error, cbc_host_version and the colour management functions (other calls return CBC_NOT_READY). */
 typedef int (*CBCImageTileReadCallback)(void *user_data, uint32_t level, uint32_t x, uint32_t y, uint32_t width,
                                         uint32_t height, void *pixels, uint64_t row_bytes);
 /* Called exactly once for every call that passed it, when the library no longer uses user_data: after the image handle
@@ -453,6 +457,73 @@ typedef void (*CBCReleaseCallback)(void *user_data);
  * fails, or a reader stopped by a cancel, is read again by the next render (ABI.md "Tiled images"). */
 int cbc_host_image_create_tiled(CBCHost host, const CBCImageConfig *config, CBCImageTileReadCallback read,
                                 CBCReleaseCallback release, void *user_data, CBCImage *image);
+
+/* ---- Colour management: display/view transforms (addition to ABI 1, PROVISIONAL; ABI.md "Colour management"). ---- */
+
+/* OpenColorIO configurations and display/view processors for turning scene-linear pixels (a film) into display
+ * pixels. They are independent of the process-wide configuration of cbc_host_color_config_path, which only Cycles'
+ * texture colour spaces use: opening, querying, using or releasing them never reads or changes that configuration,
+ * never depends on hosts (no CBC_NOT_READY) and may be called while hosts exist or render, and from host callbacks.
+ * Handles are opaque nonzero 64-bit integers of their own (never host, node or image handles); a stale, released or
+ * foreign handle is CBC_INVALID. Every function is safe to call from any thread. Unreleased handles live until
+ * process exit. */
+typedef uint64_t CBCColorConfig;
+typedef uint64_t CBCColorProcessor;
+/* Opens a configuration file (config.ocio, or an .ocioz archive). It finds its LUT files through its own search_path,
+ * relative to the file's folder, so keep the whole configuration folder. A missing file is CBC_NOT_FOUND; a file
+ * OpenColorIO cannot read, parse or validate is CBC_FAILED with its message. A configuration is immutable and serves
+ * any number of queries and processors, concurrently. */
+int cbc_host_color_config_open(const char *utf8_path, CBCColorConfig *config);
+/* Opens one of OpenColorIO's built-in configurations by name, with or without the "ocio://" prefix; the aliases
+ * default, cg-config-latest and studio-config-latest are accepted. An unknown name is CBC_NOT_FOUND (the message
+ * lists the names). */
+int cbc_host_color_config_builtin(const char *utf8_name, CBCColorConfig *config);
+/* The built-in configurations as JSON (required includes NUL; ABI.md "Colour management"): the OpenColorIO version,
+ * the name the alias default stands for, and each configuration's name, display name and whether it is recommended. */
+int cbc_host_color_builtin_configs_json(char *json, uint64_t capacity, uint64_t *required);
+/* A configuration as JSON (required includes NUL; ABI.md "Colour management"): origin, name, description, the
+ * scene_linear role's colour space (null without that role), the default display, the active displays with their
+ * default view and active views (each view's transform, colour space, own looks and the looks Blender offers for
+ * it), the looks, the roles and the active colour spaces. */
+int cbc_host_color_config_json(CBCColorConfig config, char *json, uint64_t capacity, uint64_t *required);
+/* Releases a configuration handle. Processors made from it stay valid; each keeps what it needs. */
+int cbc_host_color_config_release(CBCColorConfig config);
+/* What a processor converts. Names are UTF-8 and are copied. source: a colour space or role of the configuration;
+ * NULL or empty means its scene_linear role. display: an active display; NULL or empty means the default display.
+ * view: an active view of that display; NULL or empty means the display's default view. look: one look of the
+ * configuration; NULL, empty or "None" (when the configuration has no look of that name) means no look, and the
+ * view's own looks, if it names any, apply. flags and the reserved fields must be zero. */
+typedef struct CBCColorProcessorConfig {
+  uint32_t struct_size, flags;
+  uint32_t reserved[2];
+  const char *source;
+  const char *display;
+  const char *view;
+  const char *look;
+  uint64_t reserved2;
+} CBCColorProcessorConfig;
+/* Creates a processor with Blender's construction of a display transform (ABI.md "Colour management"): a look, when
+ * given, is applied from source to the look's process space and the display/view transform then skips the view's
+ * own looks; without one the display/view transform applies them. An unknown source, display, view or look is
+ * CBC_NOT_FOUND with a message that names it and lists the valid names (all of them are also in
+ * cbc_host_color_config_json); a transform OpenColorIO cannot build is CBC_FAILED. */
+int cbc_host_color_processor_create(CBCColorConfig config, const CBCColorProcessorConfig *settings,
+                                    CBCColorProcessor *processor);
+/* A processor as JSON (required includes NUL): the source, display, view and look it was made with (defaults
+ * resolved), whether the look was applied, the view's own looks, whether it is a no-op, and OpenColorIO's cache id
+ * of its CPU processor (equal ids transform pixels identically). */
+int cbc_host_color_processor_json(CBCColorProcessor processor, char *json, uint64_t capacity, uint64_t *required);
+/* Transforms float32 pixels in place: height rows of width pixels, components (3, RGB, or 4, RGBA) floats per pixel,
+ * rows row_stride floats apart (row_stride >= width * components); float_count is the buffer's size and must reach
+ * the last pixel ((height - 1) * row_stride + width * components). width and height are 1 to INT32_MAX. With 4
+ * components the fourth float of every pixel is never read or written: pass straight (unassociated) colour; the
+ * library does not premultiply or unpremultiply. Values are not clamped or sanitized beyond what the transform does.
+ * Any number of threads may apply one processor at the same time to separate buffers (for example row bands of one
+ * image); the result does not depend on how the image is split. Rejected arguments leave the buffer unchanged. */
+int cbc_host_color_processor_apply(CBCColorProcessor processor, float *pixels, uint64_t float_count, uint32_t width,
+                                   uint32_t height, uint32_t components, uint64_t row_stride);
+/* Releases a processor handle. An apply already running on another thread finishes first with the processor. */
+int cbc_host_color_processor_release(CBCColorProcessor processor);
 #ifdef __cplusplus
 }
 #endif

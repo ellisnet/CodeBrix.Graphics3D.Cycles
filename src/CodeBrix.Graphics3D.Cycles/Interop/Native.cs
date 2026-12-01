@@ -801,4 +801,94 @@ public static unsafe class Native
     /// <param name="tileSize">0 (the default: one tile), 8 to 128, or a multiple of 128 up to 8192.</param>
     /// <returns>The native status code (<c>CBC_INVALID</c> for another size).</returns>
     [DllImport(Library, EntryPoint="cbc_host_tile_size", CallingConvention=CallingConvention.Cdecl)] public static extern int TileSize(ulong host, uint tileSize);
+
+    /// <summary>
+    /// The ABI structure <c>CBCColorProcessorConfig</c> (56 bytes, provisional), passed to <see cref="ColorProcessorCreate"/>:
+    /// what a display/view processor converts. Every name is a NUL-terminated UTF-8 string or null.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ColorProcessorConfig
+    {
+        /// <summary>The structure size in bytes (56).</summary>
+        public uint Size;
+        /// <summary>Flags; must be zero.</summary>
+        public uint Flags;
+        /// <summary>Reserved; must be zero.</summary>
+        public uint R0;
+        /// <summary>Reserved; must be zero.</summary>
+        public uint R1;
+        /// <summary>The source colour space or role; null or empty for the configuration's <c>scene_linear</c> role.</summary>
+        public byte* Source;
+        /// <summary>The display; null or empty for the configuration's default display.</summary>
+        public byte* Display;
+        /// <summary>The view of that display; null or empty for the display's default view.</summary>
+        public byte* View;
+        /// <summary>One look; null, empty or <c>None</c> for no look (the view's own looks then apply).</summary>
+        public byte* Look;
+        /// <summary>Reserved; must be zero.</summary>
+        public ulong R2;
+    }
+
+    /// <summary><c>cbc_host_color_config_open</c> (provisional): opens an OpenColorIO configuration file.</summary>
+    /// <param name="path">The <c>config.ocio</c> (or <c>.ocioz</c>) path.</param>
+    /// <param name="config">Receives the configuration handle (zero on failure).</param>
+    /// <returns>The native status code (<c>CBC_NOT_FOUND</c> for a missing file, <c>CBC_FAILED</c> for one OpenColorIO rejects).</returns>
+    [DllImport(Library, EntryPoint="cbc_host_color_config_open", CallingConvention=CallingConvention.Cdecl)] public static extern int ColorConfigOpen([MarshalAs(UnmanagedType.LPUTF8Str)] string path, out ulong config);
+
+    /// <summary><c>cbc_host_color_config_builtin</c> (provisional): opens one of OpenColorIO's built-in configurations.</summary>
+    /// <param name="name">The name, with or without <c>ocio://</c>, or <c>default</c>, <c>cg-config-latest</c> or <c>studio-config-latest</c>.</param>
+    /// <param name="config">Receives the configuration handle (zero on failure).</param>
+    /// <returns>The native status code (<c>CBC_NOT_FOUND</c> for an unknown name).</returns>
+    [DllImport(Library, EntryPoint="cbc_host_color_config_builtin", CallingConvention=CallingConvention.Cdecl)] public static extern int ColorConfigBuiltin([MarshalAs(UnmanagedType.LPUTF8Str)] string name, out ulong config);
+
+    /// <summary><c>cbc_host_color_builtin_configs_json</c> (provisional): the built-in configurations as JSON.</summary>
+    /// <param name="json">The destination, or null with capacity zero for a size query.</param>
+    /// <param name="capacity">The destination capacity in bytes.</param>
+    /// <param name="required">Receives the byte count including the trailing NUL.</param>
+    /// <returns>The native status code.</returns>
+    [DllImport(Library, EntryPoint="cbc_host_color_builtin_configs_json", CallingConvention=CallingConvention.Cdecl)] public static extern int ColorBuiltinConfigs(byte* json, ulong capacity, out ulong required);
+
+    /// <summary><c>cbc_host_color_config_json</c> (provisional): a configuration's displays, views, looks, roles and colour spaces as JSON.</summary>
+    /// <param name="config">The configuration handle.</param>
+    /// <param name="json">The destination, or null with capacity zero for a size query.</param>
+    /// <param name="capacity">The destination capacity in bytes.</param>
+    /// <param name="required">Receives the byte count including the trailing NUL.</param>
+    /// <returns>The native status code.</returns>
+    [DllImport(Library, EntryPoint="cbc_host_color_config_json", CallingConvention=CallingConvention.Cdecl)] public static extern int ColorConfigJson(ulong config, byte* json, ulong capacity, out ulong required);
+
+    /// <summary><c>cbc_host_color_config_release</c> (provisional): releases a configuration handle; its processors stay valid.</summary>
+    /// <param name="config">The configuration handle.</param>
+    /// <returns>The native status code (<c>CBC_INVALID</c> for a released or unknown handle).</returns>
+    [DllImport(Library, EntryPoint="cbc_host_color_config_release", CallingConvention=CallingConvention.Cdecl)] public static extern int ColorConfigRelease(ulong config);
+
+    /// <summary><c>cbc_host_color_processor_create</c> (provisional): creates a display/view processor with Blender's construction.</summary>
+    /// <param name="config">The configuration handle.</param>
+    /// <param name="settings">What the processor converts.</param>
+    /// <param name="processor">Receives the processor handle (zero on failure).</param>
+    /// <returns>The native status code (<c>CBC_NOT_FOUND</c> for an unknown colour space, display, view or look).</returns>
+    [DllImport(Library, EntryPoint="cbc_host_color_processor_create", CallingConvention=CallingConvention.Cdecl)] public static extern int ColorProcessorCreate(ulong config, ref ColorProcessorConfig settings, out ulong processor);
+
+    /// <summary><c>cbc_host_color_processor_json</c> (provisional): what a processor converts, as JSON.</summary>
+    /// <param name="processor">The processor handle.</param>
+    /// <param name="json">The destination, or null with capacity zero for a size query.</param>
+    /// <param name="capacity">The destination capacity in bytes.</param>
+    /// <param name="required">Receives the byte count including the trailing NUL.</param>
+    /// <returns>The native status code.</returns>
+    [DllImport(Library, EntryPoint="cbc_host_color_processor_json", CallingConvention=CallingConvention.Cdecl)] public static extern int ColorProcessorJson(ulong processor, byte* json, ulong capacity, out ulong required);
+
+    /// <summary><c>cbc_host_color_processor_apply</c> (provisional): transforms float32 pixels in place; safe on several threads at once.</summary>
+    /// <param name="processor">The processor handle.</param>
+    /// <param name="pixels">The first pixel.</param>
+    /// <param name="floatCount">The buffer size in floats; it must reach the last pixel.</param>
+    /// <param name="width">The pixels per row (1 or more).</param>
+    /// <param name="height">The rows (1 or more).</param>
+    /// <param name="components">3 (RGB) or 4 (RGBA; the fourth float is never read or written).</param>
+    /// <param name="rowStride">The distance between rows in floats (at least <paramref name="width"/> * <paramref name="components"/>).</param>
+    /// <returns>The native status code.</returns>
+    [DllImport(Library, EntryPoint="cbc_host_color_processor_apply", CallingConvention=CallingConvention.Cdecl)] public static extern int ColorProcessorApply(ulong processor, float* pixels, ulong floatCount, uint width, uint height, uint components, ulong rowStride);
+
+    /// <summary><c>cbc_host_color_processor_release</c> (provisional): releases a processor handle.</summary>
+    /// <param name="processor">The processor handle.</param>
+    /// <returns>The native status code (<c>CBC_INVALID</c> for a released or unknown handle).</returns>
+    [DllImport(Library, EntryPoint="cbc_host_color_processor_release", CallingConvention=CallingConvention.Cdecl)] public static extern int ColorProcessorRelease(ulong processor);
 }

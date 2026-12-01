@@ -10,7 +10,7 @@ It does not certify unbuilt RIDs or a future NuGet payload.
 Cycles 5.3.0 (b3f6262640f1a2f2d10b55b6ffccbf310ce0f981)
 Origin: https://github.com/blender/cycles.git
 Selected license: Apache-2.0 AND BSD-3-Clause AND MIT AND Zlib AND LicenseRef-Public-Domain
-Use: Filtered vendored native host, CPU reference and derived WGSL kernels. Registration, OCIO cache-identity and Android platform adaptations are generated from reviewed local snapshots by native/tools/build_cycles.py and build_cycles_android.py. Inventory: third_party/cycles-import.json.
+Use: Filtered vendored native host, CPU reference and derived WGSL kernels. Registration and Android platform adaptations are generated from reviewed local snapshots by native/tools/build_cycles.py and build_cycles_android.py. Inventory: third_party/cycles-import.json.
 Attribution: Blender Foundation, Blender Authors, NVIDIA, Intel, Sony Pictures Imageworks, Larry Gritz, Industrial Light & Magic, Francois Beaune and appleseedhq, Inigo Quilez, Aladdin Enterprises, Lukas Hosek, Alexander Wilkie, Fernando Garcia Linan; exact notices retained per file. Two quaternion-to-rotation functions of util/math_float3x3.h are marked as adopted from Ceres Solver (Copyright Google Inc., BSD-3-Clause); its notice is supplied here because the file does not carry it. Public-domain adaptations also credit Austin Appleby (MurmurHash3), Fabian Giesen (half conversion) and NVIDIA Mesh Tools; complete retained comment notices are included.
 Pinned revision: b3f6262640f1a2f2d10b55b6ffccbf310ce0f981 (tag v5.3.0)
 Conditions: Filtered manifest in cycles-import.json; independent Apache-2.0 atomics and build adapter. Historical notice inventory describes excluded upstream files; those implementation files are not imported.
@@ -24,13 +24,13 @@ Pinned revision: ec3d065c97302364c947579b77fa9a151f3e455e
 Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
 Retained file/license forms: (BSD-3-Clause AND Apache-2.0) AND Apache-2.0; (BSD-3-Clause AND Apache-2.0) AND BSD-3-Clause; (BSD-3-Clause AND Apache-2.0) AND Zlib; Apache-2.0; Apache-2.0 AND (Apache-2.0 AND Unlicense); Apache-2.0 AND (BSD-3-Clause AND Apache-2.0); Apache-2.0 AND (LicenseRef-Public-Domain AND CC0-1.0); Apache-2.0 AND BSD-3-Clause; Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MIT AND BSL-1.0 AND Zlib AND Unlicense AND LicenseRef-Public-Domain; Apache-2.0 AND BSD-3-Clause AND MIT; Apache-2.0 AND CC0-1.0; Apache-2.0 AND MIT AND BSD-2-Clause AND LicenseRef-Public-Domain; Apache-2.0 AND MIT AND Zlib AND BSD-3-Clause; Apache-2.0 AND NCSA; Apache-2.0 AND Unlicense; BSD-2-Clause; BSD-3-Clause; BSD-3-Clause AND (BSD-3-Clause AND Apache-2.0); BSD-3-Clause AND Apache-2.0; CC-BY-4.0; CC-BY-4.0 AND Apache-2.0 AND (Apache-2.0 AND CC-BY-4.0 AND BSD-3-Clause); CC0-1.0; LicenseRef-Public-Domain; LicenseRef-Public-Domain AND (MIT OR Unlicense); LicenseRef-Public-Domain AND Unlicense; MIT; MIT AND Apache-2.0
 
-OpenColorIO 2.4.2
+OpenColorIO 2.5.2
 Origin: https://github.com/AcademySoftwareFoundation/OpenColorIO.git
 Selected license: BSD-3-Clause
 Use: Reviewed source snapshot in third_party/deps/ocio; built from this repository for the current Linux native proof.
 Attribution: Contributors to the OpenColorIO Project.
-Pinned revision: 6918fad3f5d22ac3ef2397c754bf4268c2b58dd0
-Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
+Pinned revision: c52966a6677723d5bd2dbef0ccec3fed9cbc3790
+Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and third_party/ocio-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
 Retained file/license forms: BSD-2-Clause; BSD-3-Clause; BSD-3-Clause AND (BSD-3-Clause AND BSD-2-Clause); BSD-3-Clause AND LicenseRef-SunSoft-Permissive; CC-BY-4.0; CC-BY-4.0 AND BSD-3-Clause
 
 fmt 10.0.0
@@ -60,23 +60,23 @@ Pinned revision: c2de99deb4f0bd13751f8436400b5e8662301769
 Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
 Retained file/license forms: BSD-3-Clause
 
-yaml-cpp 0.7.0
+yaml-cpp 0.8.0
 Origin: https://github.com/jbeder/yaml-cpp.git
 Selected license: MIT
 Use: Reviewed source snapshot in third_party/deps/yaml-cpp; built from this repository for the current Linux native proof.
 Attribution: Jesse Beder.
-Pinned revision: 0579ae3d976091d7d664aa9d2527e0d0cff25763
-Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
+Pinned revision: f7320141120f720aecc4c32be25586e7da9eb978
+Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and third_party/yaml-cpp-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
 Retained file/license forms: MIT
 
-minizip-ng 3.0.7
+minizip-ng 4.0.10
 Origin: https://github.com/zlib-ng/minizip-ng.git
 Selected license: Zlib
 Use: Reviewed source snapshot in third_party/deps/minizip; built from this repository for the current Linux native proof.
 Attribution: Gilles Vollant, Mathias Svensson, Nathan Moinvaziri and contributors.
-Pinned revision: 241428886216f0f0efd6926efcaaaa13794e51bd
-Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
-Retained file/license forms: Zlib; Zlib AND LicenseRef-Public-Domain
+Pinned revision: f3ed731e27a97e30dffe076ed5e0537daae5c1bd
+Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and third_party/minizip-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
+Retained file/license forms: Zlib
 
 Embedded OIIO utilities, codecs, noise data and LLVM-derived function_view OIIO 2.5.18.0 / pugixml 1.12
 Origin: https://github.com/AcademySoftwareFoundation/OpenImageIO.git/tree/ec3d065c97302364c947579b77fa9a151f3e455e
@@ -229,10 +229,10 @@ Selected license: MIT
 Use: External test-only glTF scene preparation; no managed dependency in native renderer.
 Attribution: Vicente Penades; Jeremy Ellis and contributors.
 
-CodeBrix.Imaging.ApacheLicenseForever 1.0.290.858
+CodeBrix.Imaging.ApacheLicenseForever 1.0.335.485
 Origin: https://github.com/ellisnet/CodeBrix.Imaging
 Selected license: Apache-2.0
-Use: External glTF example tool (tools/gltf) and managed tests only: decodes glTF texture images (PNG, JPEG) to RGBA8 for the Cycles image API; not referenced by the library, its NuGet package or the native renderer.
+Use: Managed dependency of the library and its Core NuGet package (exact version, declared by the package; a separate package with its own notices, nothing of it is bundled): the OpenColorIO colour-management provider implements its view-transform interfaces and FilmBuffer.ToSceneLinearFilm returns its film type. Also used by the glTF example tool (tools/gltf) and the managed tests to decode glTF texture images (PNG, JPEG) to RGBA8 for the Cycles image API. Not used by the native renderer.
 Attribution: Jeremy Ellis and contributors; Six Labors and the other authors listed in the package notices.
 
 Test asset captures and the ForestVillage bench asset 2026-10-23
@@ -251,12 +251,12 @@ Pinned revision: 9dff73bebc5661f2dace6f16e14cf9e857172f4e
 Conditions: Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.
 Retained file/license forms: (libtiff) AND Apache-2.0; BSD-2-Clause AND BSD-2-Clause-Views; BSD-3-Clause; MIT; libtiff
 
-SampleICC, xxHash and OCIO built-in configurations As embedded in OpenColorIO 2.4.2
+SampleICC, xxHash and OCIO built-in configurations As embedded in OpenColorIO 2.5.2
 Origin: https://github.com/AcademySoftwareFoundation/OpenColorIO.git
 Selected license: BSD-3-Clause AND BSD-2-Clause AND LicenseRef-SunSoft-Permissive
-Use: SampleICC 1.2.6-derived profile headers, xxHash and six built-in OCIO configuration resources. No external color configuration is silently imported.
+Use: SampleICC 1.2.6-derived profile headers, xxHash and the built-in OCIO configuration resources. No external color configuration is silently imported.
 Attribution: International Color Consortium; Heidelberger Druckmaschinen AG; SunSoft, Inc.; Yann Collet; contributors to OpenColorIO and its built-in ACES configurations.
-Pinned revision: 6918fad3f5d22ac3ef2397c754bf4268c2b58dd0
+Pinned revision: c52966a6677723d5bd2dbef0ccec3fed9cbc3790
 Conditions: ICC Software License 0.2 is a BSD-style grant; preserve companion header and original SunSoft permission/non-endorsement notices. See source notice supplement.
 
 Android NDK LLVM compiler and C++ runtime notice inventory 29.0.14206865
@@ -271,7 +271,7 @@ Selected license: Attribution/license documentation only; not an additional impl
 Use: Preserves earlier development provenance, including descriptions of unused/excluded files. These documents do not establish the current binary dependency set and do not admit GPL implementation code.
 Attribution: Original component authors as listed in each retained distribution inventory.
 
-OpenImageIO and OpenColorIO documentation Pinned OIIO 2.5.18.0 / OCIO 2.4.2 snapshots
+OpenImageIO and OpenColorIO documentation Pinned OIIO 2.5.18.0 / OCIO 2.5.2 snapshots
 Origin: https://github.com/AcademySoftwareFoundation
 Selected license: CC-BY-4.0
 Use: Unmodified upstream documentation files carrying CC-BY-4.0 notices. This license is not used for implementation code.

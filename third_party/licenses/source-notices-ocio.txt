@@ -1,6 +1,6 @@
 Source notice supplement for ocio
 Origin: https://github.com/AcademySoftwareFoundation/OpenColorIO.git
-Pin: 6918fad3f5d22ac3ef2397c754bf4268c2b58dd0
+Pin: c52966a6677723d5bd2dbef0ccec3fed9cbc3790
 Collected verbatim comment blocks from the reviewed snapshot.
 Identical notices are grouped; original source notices remain intact.
 Complete component license texts and selected licenses are in the root notices.
@@ -382,6 +382,7 @@ third_party/deps/ocio/src/OpenColorIO/Logging.h
 third_party/deps/ocio/src/OpenColorIO/Look.cpp
 third_party/deps/ocio/src/OpenColorIO/LookParse.cpp
 third_party/deps/ocio/src/OpenColorIO/LookParse.h
+third_party/deps/ocio/src/OpenColorIO/LutLimits.h
 third_party/deps/ocio/src/OpenColorIO/MathUtils.cpp
 third_party/deps/ocio/src/OpenColorIO/MathUtils.h
 third_party/deps/ocio/src/OpenColorIO/Mutex.h
@@ -426,6 +427,12 @@ third_party/deps/ocio/src/OpenColorIO/apphelpers/LegacyViewingPipeline.cpp
 third_party/deps/ocio/src/OpenColorIO/apphelpers/LegacyViewingPipeline.h
 third_party/deps/ocio/src/OpenColorIO/apphelpers/MixingHelpers.cpp
 third_party/deps/ocio/src/OpenColorIO/apphelpers/MixingHelpers.h
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/MergeConfigsHelpers.cpp
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/MergeConfigsHelpers.h
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/OCIOMYaml.cpp
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/OCIOMYaml.h
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/SectionMerger.cpp
+third_party/deps/ocio/src/OpenColorIO/apphelpers/mergeconfigs/SectionMerger.h
 third_party/deps/ocio/src/OpenColorIO/builtinconfigs/BuiltinConfigRegistry.cpp
 third_party/deps/ocio/src/OpenColorIO/builtinconfigs/BuiltinConfigRegistry.h
 third_party/deps/ocio/src/OpenColorIO/builtinconfigs/CGConfig.cpp
@@ -521,6 +528,16 @@ third_party/deps/ocio/src/OpenColorIO/ops/gamma/GammaOpGPU.cpp
 third_party/deps/ocio/src/OpenColorIO/ops/gamma/GammaOpGPU.h
 third_party/deps/ocio/src/OpenColorIO/ops/gamma/GammaOpUtils.cpp
 third_party/deps/ocio/src/OpenColorIO/ops/gamma/GammaOpUtils.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurve.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurve.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOp.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOp.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpCPU.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpCPU.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpData.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpData.h
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpGPU.cpp
+third_party/deps/ocio/src/OpenColorIO/ops/gradinghuecurve/GradingHueCurveOpGPU.h
 third_party/deps/ocio/src/OpenColorIO/ops/gradingprimary/GradingPrimary.cpp
 third_party/deps/ocio/src/OpenColorIO/ops/gradingprimary/GradingPrimary.h
 third_party/deps/ocio/src/OpenColorIO/ops/gradingprimary/GradingPrimaryOp.cpp
@@ -631,6 +648,8 @@ third_party/deps/ocio/src/OpenColorIO/transforms/FileTransform.cpp
 third_party/deps/ocio/src/OpenColorIO/transforms/FileTransform.h
 third_party/deps/ocio/src/OpenColorIO/transforms/FixedFunctionTransform.cpp
 third_party/deps/ocio/src/OpenColorIO/transforms/FixedFunctionTransform.h
+third_party/deps/ocio/src/OpenColorIO/transforms/GradingHueCurveTransform.cpp
+third_party/deps/ocio/src/OpenColorIO/transforms/GradingHueCurveTransform.h
 third_party/deps/ocio/src/OpenColorIO/transforms/GradingPrimaryTransform.cpp
 third_party/deps/ocio/src/OpenColorIO/transforms/GradingPrimaryTransform.h
 third_party/deps/ocio/src/OpenColorIO/transforms/GradingRGBCurveTransform.cpp
@@ -1109,10 +1128,6 @@ third_party/deps/ocio/share/cmake/modules/Findyaml-cpp.cmake
 # Global targets defined by this module:
 #   yaml-cpp::yaml-cpp
 #
-# For compatibility with the upstream CMake package, the following variables and targets are defined:
-#   YAML_CPP_LIBRARIES      - Libraries to link against yaml-cpp
-#   YAML_CPP_INCLUDE_DIR    - Include directory
-#
 # Usually CMake will use the dynamic library rather than static, if both are present. 
 # In this case, you may set yaml-cpp_STATIC_LIBRARY to ON to request use of the static one. 
 # If only the static library is present (such as when OCIO builds the dependency), then the option 
@@ -1331,12 +1346,7 @@ third_party/deps/ocio/share/cmake/modules/install/Installyaml-cpp.cmake
 #   yaml-cpp_VERSION        - Library's version
 #
 # Global targets defined by this module:
-#   yaml-cpp::yaml-cpp         
-#
-# For compatibility with the upstream CMake package, the following variables and targets are defined:
-#   yaml-cpp::yaml-cpp      - Alias of the yaml-cpp target
-#   YAML_CPP_LIBRARIES      - Libraries to link against yaml-cpp
-#   YAML_CPP_INCLUDE_DIR    - Include directory
+#   yaml-cpp::yaml-cpp
 #
 
 Sources:

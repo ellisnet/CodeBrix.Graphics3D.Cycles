@@ -677,7 +677,8 @@ public sealed class CyclesScene : IDisposable, IAsyncDisposable
             {
                 float[] values = new float[checked((int)required)];
                 if (Host.PassFloats(name, values, out required, out uint components))
-                    return new FilmBuffer(width, height, values, name == "Combined" ? RenderPass.Combined : RenderPass.Named, name, checked((int)components));
+                    return new FilmBuffer(width, height, values, name == "Combined" ? RenderPass.Combined : RenderPass.Named, name, checked((int)components),
+                        FilmBuffer.DataKindOfPassType(info.Type));
             }
         }
         catch (NativeFailure failure) when (failure.NativeStatus == NativeStatus.NotReady)
@@ -950,7 +951,8 @@ public sealed class CyclesScene : IDisposable, IAsyncDisposable
             if (listener.HandlerFailure != null) ExceptionDispatchInfo.Throw(listener.HandlerFailure);
         }
         return new FilmBuffer(settings.Width, settings.Height, values, settings.Type == BakeType.Combined ? RenderPass.Combined : RenderPass.Named,
-            settings.Type == BakeType.Combined ? "Combined" : settings.AovName ?? settings.Type.ToString(), checked((int)components));
+            settings.Type == BakeType.Combined ? "Combined" : settings.AovName ?? settings.Type.ToString(), checked((int)components),
+            FilmBuffer.DataKindOfBakeType(settings.Type));
     }
 
     /// <summary>

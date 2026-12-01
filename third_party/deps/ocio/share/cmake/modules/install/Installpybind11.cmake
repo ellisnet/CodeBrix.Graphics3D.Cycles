@@ -46,6 +46,8 @@ if(NOT pybind11_FOUND AND OCIO_INSTALL_EXT_PACKAGES AND NOT OCIO_INSTALL_EXT_PAC
 
         set(pybind11_CMAKE_ARGS
             ${pybind11_CMAKE_ARGS}
+            # Required for CMake 4.0+ compatibility.
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
             -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
             -DCMAKE_CXX_STANDARD=${CMAKE_CXX_STANDARD}
             -DCMAKE_INSTALL_MESSAGE=${CMAKE_INSTALL_MESSAGE}
@@ -117,6 +119,15 @@ if(_pybind11_TARGET_CREATE)
     set_target_properties(pybind11::module PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES ${pybind11_INCLUDE_DIR}
     )
+
+    # /bigobj is needed for bigger binding projects due to the limit to 64k
+    # addressable sections (see pybind11Common.cmake).
+    if (MSVC)
+        set_target_properties(pybind11::module PROPERTIES
+            INTERFACE_COMPILE_OPTIONS /bigobj
+        )
+
+    endif()
 
     mark_as_advanced(pybind11_INCLUDE_DIR pybind11_VERSION)
 endif()

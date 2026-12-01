@@ -21,7 +21,10 @@ if(NOT codebrix_revision_length EQUAL 40)
   message(FATAL_ERROR "Cannot read the pinned Cycles revision from third_party/cycles-import.json")
 endif()
 message(STATUS "CodeBrix Cycles host ${CODEBRIX_HOST_LIBRARY_VERSION}, Cycles ${CODEBRIX_CYCLES_REVISION}")
-add_library(codebrix_cycles_host SHARED "${CMAKE_CURRENT_LIST_DIR}/cycles_host.cpp")
+# color_processor.cpp: the colour management functions (display/view processors), apart from the scene host but for
+# the thread-local error they share (host_errors.h).
+add_library(codebrix_cycles_host SHARED "${CMAKE_CURRENT_LIST_DIR}/cycles_host.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/color_processor.cpp")
 # Metal device-error recovery needs MetalDevice, which only Objective-C++ can see.
 if(APPLE AND WITH_CYCLES_DEVICE_METAL)
   target_sources(codebrix_cycles_host PRIVATE "${CMAKE_CURRENT_LIST_DIR}/metal_recovery.mm")
@@ -134,7 +137,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID OR APPLE OR WIN32)
       target_link_options(${reference} PRIVATE "LINKER:-Map,${CMAKE_BINARY_DIR}/${reference}.map")
     endif()
   endforeach()
-  foreach(kind IN ITEMS cpu gpu reload concurrency tier abi example scene_edit pipeline_cache)
+  foreach(kind IN ITEMS cpu gpu reload concurrency tier abi example scene_edit pipeline_cache color)
     if(kind STREQUAL "cpu")
       set(source consumer.c)
     elseif(kind STREQUAL "example")

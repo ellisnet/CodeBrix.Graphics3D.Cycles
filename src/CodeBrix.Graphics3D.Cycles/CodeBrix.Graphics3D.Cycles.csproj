@@ -78,16 +78,25 @@
     no dependency on it: each platform nuspec (build/nuget/) declares it instead, except where
     the platform's GPU backend does not use it. The reference stays here for the test project,
     the host tools and the Android validation app, which reach this project directly.
-    Packing suppresses EVERY dependency of this project; a real one would need to change that.
-    NU5128 then only says that the nuspec has no dependency group for lib/net10.0, which is the point.
+    The pack driver (build/CodeBrix.Graphics3D.Cycles.Build.csproj) packs .Core with
+    CodeBrixCorePack=true, which makes this reference private, so it is left out of the
+    package's dependencies there and nowhere else.
   -->
-  <PropertyGroup>
-    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
-    <NoWarn>$(NoWarn);NU5128</NoWarn>
-  </PropertyGroup>
-
   <ItemGroup>
-    <PackageReference Include="CodeBrix.WebGpu.Native.MitLicenseForever" Version="[1.0.300.210]" />
+    <PackageReference Include="CodeBrix.WebGpu.Native.MitLicenseForever" Version="[1.0.300.210]">
+      <PrivateAssets Condition="'$(CodeBrixCorePack)' == 'true'">all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!--
+    CodeBrix.Imaging (pure managed, no dependencies) is the one real dependency of .Core: the
+    OpenColorIO colour-management provider implements its view-transform interfaces and
+    FilmBuffer.ToSceneLinearFilm returns its film type. Exact pin ([x]), like every package of
+    this family; tools/licensing/package_check.py reads this pin and requires .Core to declare
+    exactly this dependency.
+  -->
+  <ItemGroup>
+    <PackageReference Include="CodeBrix.Imaging.ApacheLicenseForever" Version="[1.0.335.485]" />
   </ItemGroup>
 
   <!--

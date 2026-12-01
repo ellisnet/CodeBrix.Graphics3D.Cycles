@@ -46,9 +46,11 @@ if(NOT expat_FOUND AND OCIO_INSTALL_EXT_PACKAGES AND NOT OCIO_INSTALL_EXT_PACKAG
         if(BUILD_TYPE_DEBUG)
             set(_expat_LIB_SUFFIX "d")
         endif()
-        # Static Linking, Multi-threaded Dll naming (>=2.2.8):
-        #   https://github.com/libexpat/libexpat/blob/R_2_2_8/expat/win32/README.txt
-        set(_expat_LIB_SUFFIX "${_expat_LIB_SUFFIX}MD")
+        if (MSVC)
+            # Static Linking, Multi-threaded Dll naming (>=2.2.8):
+            #   https://github.com/libexpat/libexpat/blob/R_2_2_8/expat/win32/README.txt
+            set(_expat_LIB_SUFFIX "${_expat_LIB_SUFFIX}MD")
+        endif()
     endif()
 
     # Expat use a hardcoded lib prefix instead of CMAKE_STATIC_LIBRARY_PREFIX
@@ -70,6 +72,8 @@ if(NOT expat_FOUND AND OCIO_INSTALL_EXT_PACKAGES AND NOT OCIO_INSTALL_EXT_PACKAG
         set(EXPAT_CMAKE_ARGS
             ${EXPAT_CMAKE_ARGS}
             -DCMAKE_POLICY_DEFAULT_CMP0063=NEW
+            # Required for CMake 4.0+ compatibility
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
             -DCMAKE_C_VISIBILITY_PRESET=${CMAKE_C_VISIBILITY_PRESET}
             -DCMAKE_CXX_VISIBILITY_PRESET=${CMAKE_CXX_VISIBILITY_PRESET}
             -DCMAKE_VISIBILITY_INLINES_HIDDEN=${CMAKE_VISIBILITY_INLINES_HIDDEN}

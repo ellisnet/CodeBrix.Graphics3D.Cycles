@@ -119,7 +119,7 @@ This repository produces a family of NuGet packages at one version:
                 (one platform's native binaries; see PACKAGING)
     Assembly:   CodeBrix.Graphics3D.Cycles
     Namespace:  CodeBrix.Graphics3D.Cycles (sub-namespaces Rendering,
-                Diagnostics, Nodes, Generated.*, Interop)
+                Diagnostics, Nodes, Generated.*, Interop, Color)
     Project:    src/CodeBrix.Graphics3D.Cycles/CodeBrix.Graphics3D.Cycles.csproj
     License:    Apache-2.0
     Consumer documentation: AGENT-README.txt (repo root)
@@ -151,7 +151,12 @@ same source and are not being validated at present.
 Neither the native host nor the package is a production release yet.
 
 The library handles raw pixel buffers only. All image file encoding and
-decoding belongs to CodeBrix.Imaging; never add image codecs here.
+decoding belongs to CodeBrix.Imaging; never add image codecs here. The library
+references CodeBrix.Imaging for its view-transform types only
+(FilmBuffer.ToSceneLinearFilm and the OpenColorIO colour-management provider in
+src/CodeBrix.Graphics3D.Cycles/ViewTransforms/); the provider stays
+self-contained there, beside the Color/ wrapper it is built on, so a later
+split into a separate package is a move.
 
 
 REPOSITORY LAYOUT
@@ -183,6 +188,10 @@ research that back it.
                                           RenderProgress, RenderStage,
                                           RenderPass
       Diagnostics/                        ICapabilityReport, CapabilityReport
+      Color/                              ColorConfiguration, ColorProcessor and
+                                          their value types (display/view
+                                          transforms over the native host's
+                                          OpenColorIO; provisional)
       Nodes/                              hand-written bases of the generated
                                           model (CyclesNode, ShaderGraphNode),
                                           ShaderInput/ShaderOutput and the
@@ -659,23 +668,39 @@ What the tests need:
     a minute cold on the Intel UHD laptop).
   - GltfSceneConverterTests drive the glTF example client
     (tools/gltf/CycleGltfRender, referenced by the test project; it brings the
-    CodeBrix.Graphics3D.Gltf2.MitLicenseForever and
-    CodeBrix.Imaging.ApacheLicenseForever packages into the tool and tests only;
-    the library never references an imaging package) on the CPU reference
+    CodeBrix.Graphics3D.Gltf2.MitLicenseForever package into the tool and tests
+    only, and decodes with CodeBrix.Imaging) on the CPU reference
     backend with procedural sample models: the closure mapping, and the Blender
     mapping on the textured-plane control (synthetic 64x64 textures generated in
     C#; GpuRenderTests renders it on the GPU too). No glTF asset or external
     texture is stored in or required by the tests.
   - OracleSceneBundleTests cover the scene-bundle loader (header, inline and
     raw-file geometry, save/load, typed-facade bit identity, refusals).
+  - ColorConfigurationTests and ColorProcessorTests cover the colour
+    management wrapper (provisional) with OpenColorIO's built-in
+    configurations and native/tests/host/configs/display/config.ocio, a
+    CodeBrix test configuration with known transforms (its LUT,
+    luts/curve.spi1d, is found through its search_path); they need no
+    Blender files. FilmBufferTests pins the film contract (the Combined pass
+    has premultiplied alpha) and FilmBuffer.ToSceneLinearFilm (no copy,
+    refusals, a real render through the provider to a 16-bit image).
+    OpenColorIOProviderTests and OpenColorIOTransformTests cover the
+    CodeBrix.Imaging provider with the same configurations: availability,
+    explicit registration, request mapping and refusals, the PreferExternal
+    fallback tag and RequireExternal, the output-encoding rule, caching
+    (including a changed configuration file, copied to a temporary folder) and
+    concurrency. They register the shared provider (process-wide, idempotent)
+    and never unregister it.
   - The tests never call ConfigureColor or ConfigureTiers, which are
     process-wide; the host gate covers those.
 
 The native validation is separate from `dotnet test`. The maintained Linux host
 gate rebuilds the native targets, generates 786 independent CPU reference films,
 and runs the C and managed lifecycle, color-reload, concurrency and GPU
-lifecycle checks, plus the ABI test (abi_consumer.c, CPU and WebGPU) and the
-ABI.md example (example.c), and checks that the library exports exactly the
+lifecycle checks, plus the ABI test (abi_consumer.c, CPU and WebGPU), the
+ABI.md example (example.c) and the colour management test (color_consumer.c:
+configurations, processors, concurrent applies, lifetimes and independence
+from the process-wide configuration), and checks that the library exports exactly the
 functions cycles_host.h declares (the gates hard-code their number too: a new
 export updates every platform's export list, native/host/exports.*, and every
 *host_gate.py):
@@ -926,7 +951,9 @@ HOST-GATE FIXTURES
     tools/hosttests/HostLifecycle/   managed lifecycle, property, registry,
                                      tier, cancellation and disposal checks
     tools/hosttests/ImageModes/      managed image-mode film checks
-    tools/hosttests/ColorReload/     six A/B/C/A/B/C color configuration rounds
+    tools/hosttests/ColorReload/     six A/B/C/A/B/C color configuration rounds,
+                                     with colour management handles kept open
+                                     across them
     tools/hosttests/AndroidHost/     the Android validation-app template
     tools/hosttests/WebGpuScenes/    WebGpuValidationScenes.cs: the WebGPU
                                      validation scenes, compiled into the test
@@ -1051,10 +1078,21 @@ Packages:
 
     CodeBrix.Graphics3D.Cycles.Core.ApacheLicenseForever
         The assembly, its XML documentation, and the documents below. No native
-        binaries and no NuGet dependencies. The project keeps a build-time
-        reference to CodeBrix.WebGpu.Native for the test project, the host tools
-        and the Android validation app; SuppressDependenciesWhenPacking keeps it
-        out of the package.
+        binaries. Exactly one NuGet dependency: CodeBrix.Imaging.ApacheLicenseForever
+        at the exact version the library project pins (pure managed, no
+        dependencies of its own). The project also keeps a build-time reference
+        to CodeBrix.WebGpu.Native for the test project, the host tools and the
+        Android validation app; the driver packs Core with
+        -p:CodeBrixCorePack=true, which makes that reference private, so it stays
+        out of the package. package_check.py reads both pins from the library
+        project and requires exactly the CodeBrix.Imaging dependency on Core.
+        Moving to another CodeBrix.Imaging version: change its pin in the
+        library project (and the glTF tool's reference), then the "imaging"
+        component of third_party/dependencies.json (version, and its package
+        notices copied unchanged into
+        third_party/licenses/CodeBrix.Imaging-THIRD-PARTY-NOTICES.txt with the
+        new noticeSha256), notices.py, and the re-pinned review exceptions
+        audit.py reports, as for any dependency.
     CodeBrix.Graphics3D.Cycles.<Platform>.ApacheLicenseForever
         native/binaries/<rid>/runtime/ as runtimes/<rid>/native/, and the documents
         below. Depends on Core at exactly its own version and, unless the platform's
@@ -1245,6 +1283,50 @@ unchanged; it refuses such a component if it also carries a worded field, if
 the lines differ from the hash, or if a "Notices:" line among them names
 other files than the component's "notices". Its license texts are included
 in full like any other component's.
+
+UPDATING A DEPENDENCY SNAPSHOT
+------------------------------
+A snapshot in third_party/deps taken from an upstream git revision moves to a
+newer revision as a reviewed replacement, never by editing the snapshot or the
+manifests by hand (tools/licensing/dependency_sources.py):
+1. Check the new revision's own requirements first (the minimum versions of the
+   dependencies it builds against, CMake, the compiler) against third_party/deps
+   and native/manylinux/pins.env. A dependency that must move too is replaced
+   first, the same way; a change of the build image pins is the maintainer's.
+2. Make a clean checkout of the release tag outside the repository
+   (git clone --depth 1 --branch <tag> <url>) and record the component's source,
+   revision, version, import filter (includes; selected() applies the rest) and
+   review file under REPLACEMENTS in dependency_sources.py.
+3. python3 tools/licensing/dependency_sources.py candidate --component <id> \
+       --upstream <checkout> --candidate <folder outside the repository>
+   writes the files the import filter takes, and <folder>.json with their hashes.
+4. Scan the candidate with ScanCode (--license --license-text
+   --unknown-licenses) and write the per-file review
+   third_party/<id>-license-review.json: approved, revision, and for every
+   candidate file its sha256, license and basis (the expression the scanner
+   detected, or the component license where it detected none; explicit
+   decisions keep the detected expression beside the selected one). A file
+   under a license the review does not admit is excluded by the import filter
+   when the build does not need it; when the build needs it, it goes to the
+   maintainer.
+5. python3 tools/licensing/dependency_sources.py replace --component <id> \
+       --upstream <checkout>
+   checks the checkout's revision and that the selected files are exactly the
+   reviewed ones, replaces third_party/deps/<id>, rewrites the component's entry
+   in third_party/dependency-imports.json (with reviewSha256 and the new
+   importer hash) and moves the component out of the summary of the initial
+   review (third_party/dependency-license-review.json, replacedComponents).
+6. Update third_party/dependencies.json (version, revision, sonames,
+   conditions, embeddedLicenseForms, sourcePins and every entry that names the
+   old version) and the component's row of compatibility/dependencies.json;
+   run python3 tools/licensing/collect_attributions.py, refresh the changed
+   noticeSha256 values and run python3 tools/licensing/notices.py. Re-pin the
+   hash of each reviewed exception that audit.py then reports as stale
+   (third_party/license-review-exceptions.json), after checking that its
+   restricted wording is unchanged; finish with audit.py and notices.py --check.
+7. Rebuild the dependencies and the host and restage the payloads: a change
+   under third_party/deps makes every payload stale, osx-arm64 included
+   (PACKAGING).
 
 THE CYCLES PIN
 --------------

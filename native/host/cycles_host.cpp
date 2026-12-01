@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Jeremy Ellis and contributors
 // SPDX-License-Identifier: Apache-2.0
 #include "cycles_host.h"
+#include "host_errors.h"
 #include "device/device.h"
 #include "scene/scene.h"
 #include "scene/background.h"
@@ -1692,3 +1693,6 @@ extern "C" int cbc_host_render(CBCHost handle, const CBCRenderConfig *config, fl
 
 #include "host_api.inc"
 #include "host_bake.inc"
+
+// The modules built beside the host report their errors through the same thread-local buffer (host_errors.h).
+void codebrix_host::set_thread_error(const char *message) noexcept { store_error(message ? message : ""); }

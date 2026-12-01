@@ -95,9 +95,17 @@ class PlatformPackageTests(unittest.TestCase):
 
     def test_macos_arm64_depends_on_core_only(self):
         package_id='CodeBrix.Graphics3D.Cycles.MacOSArm64'+package_check.SUFFIX;core={package_check.CORE:'[1.0.0.0]'}
-        package_check.check_dependencies(package_id,core,'1.0.0.0','1.0.300.210')
+        package_check.check_dependencies(package_id,core,'1.0.0.0','1.0.300.210','1.0.335.485')
         with self.assertRaisesRegex(RuntimeError,'dependencies are'):
-            package_check.check_dependencies(package_id,{**core,package_check.WEBGPU:'[1.0.300.210]'},'1.0.0.0','1.0.300.210')
+            package_check.check_dependencies(package_id,{**core,package_check.WEBGPU:'[1.0.300.210]'},'1.0.0.0','1.0.300.210','1.0.335.485')
+
+    def test_core_depends_on_the_exact_imaging_version_only(self):
+        imaging={package_check.IMAGING:'[1.0.335.485]'}
+        package_check.check_dependencies(package_check.CORE,imaging,'1.0.0.0','1.0.300.210','1.0.335.485')
+        for wrong in [{},{package_check.IMAGING:'1.0.335.485'},{package_check.IMAGING:'[1.0.335.486]'},
+                      {**imaging,package_check.WEBGPU:'[1.0.300.210]'}]:
+            with self.subTest(dependencies=wrong),self.assertRaisesRegex(RuntimeError,'dependencies are'):
+                package_check.check_dependencies(package_check.CORE,wrong,'1.0.0.0','1.0.300.210','1.0.335.485')
 
     def test_staleness_is_judged_per_profile(self):
         self.assertEqual(package_check.profile_sources('osx-arm64'),('Cycles-with-Metal',metal_sources.METAL_SOURCES))

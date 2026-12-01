@@ -9,7 +9,7 @@ namespace CodeBrix.Graphics3D.Cycles.Rendering;
 /// </summary>
 public enum RenderPass
 {
-    /// <summary>The combined beauty pass: scene-linear RGBA, alpha is coverage. Every render writes it.</summary>
+    /// <summary>The combined beauty pass: scene-linear RGBA with premultiplied alpha (alpha is coverage; see <see cref="FilmBuffer"/>). Every render writes it.</summary>
     Combined = 0,
 
     /// <summary>

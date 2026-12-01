@@ -28,5 +28,11 @@ public enum NativeStatus
     NotReady = 5,
 
     /// <summary>The destination buffer was too small; the required size was reported and the destination left unchanged.</summary>
-    SmallBuffer = 6
+    SmallBuffer = 6,
+
+    /// <summary>
+    /// A named item does not exist (provisional; the colour management calls): a configuration file or built-in
+    /// configuration, a colour space, display, view or look. The error text names it and, where they fit, the valid names.
+    /// </summary>
+    NotFound = 7
 }

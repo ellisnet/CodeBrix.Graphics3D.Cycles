@@ -251,4 +251,40 @@ public unsafe class CyclesAbiTests
             CyclesAbi.Destroy(host);
         }
     }
+
+    [Fact]
+    public void ColorProcessorApply_through_the_interop_tier_follows_the_status_protocol()
+    {
+        //Arrange
+        TestScenes.RequireNativeHost();
+        CyclesAbi.ColorConfigOpen(RepositoryPaths.DisplayTestConfiguration, out ulong config).Should().Be(NativeStatus.Ok);
+        float[] pixels = [.25f, .375f, 1f];
+
+        //Act
+        NativeStatus query = CyclesAbi.ColorConfigJson(config, Span<byte>.Empty, out ulong required);
+        NativeStatus missingView = CyclesAbi.ColorProcessorCreate(config, null, "Test", "AgX", null, out ulong none);
+        string missingViewError = CyclesAbi.LastError();
+        NativeStatus created = CyclesAbi.ColorProcessorCreate(config, null, "Test", "Gamma", null, out ulong processor);
+        NativeStatus applied = CyclesAbi.ColorProcessorApply(processor, pixels, 1, 1, 3, 3);
+        NativeStatus tooSmall = CyclesAbi.ColorProcessorApply(processor, pixels.AsSpan(0, 2), 1, 1, 3, 3);
+        NativeStatus released = CyclesAbi.ColorConfigRelease(config);
+        NativeStatus appliedAfterConfigRelease = CyclesAbi.ColorProcessorApply(processor, pixels, 1, 1, 3, 3);
+        NativeStatus releasedProcessor = CyclesAbi.ColorProcessorRelease(processor);
+        NativeStatus releasedTwice = CyclesAbi.ColorProcessorRelease(processor);
+
+        //Assert
+        query.Should().Be(NativeStatus.SmallBuffer);
+        required.Should().BeGreaterThan(2UL);
+        missingView.Should().Be(NativeStatus.NotFound);
+        none.Should().Be(0UL);
+        missingViewError.Should().Contain("\"AgX\"");
+        created.Should().Be(NativeStatus.Ok);
+        applied.Should().Be(NativeStatus.Ok);
+        tooSmall.Should().Be(NativeStatus.Invalid);
+        released.Should().Be(NativeStatus.Ok);
+        appliedAfterConfigRelease.Should().Be(NativeStatus.Ok);
+        pixels[0].Should().BeApproximately(MathF.Sqrt(MathF.Sqrt(.25f)), 3e-5f);
+        releasedProcessor.Should().Be(NativeStatus.Ok);
+        releasedTwice.Should().Be(NativeStatus.Invalid);
+    }
 }

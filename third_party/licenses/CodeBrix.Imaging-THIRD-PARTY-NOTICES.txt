@@ -1050,3 +1050,27 @@ For additional information, contact Bill Crow – billcrow@microsoft.com
 The grayscale_public_university fixture is by Arnold and Richter Cine
 Technik GmbH, under CC Attribution 3.0. The upstream fixture was converted
 to grayscale and lossy compression was applied.
+
+================================================================================
+View transforms (src/CodeBrix.Imaging/ViewTransforms)
+================================================================================
+
+The AgX view transform is original CodeBrix code written from the general,
+published description of the technique (an inset matrix toward the
+achromatic axis with per-primary rotation, per-channel log2 encoding over a
+range of stops, a parametric sigmoid with toe, shoulder and pivot, an outset
+matrix, and looks in the log domain). No code, configuration, matrix values,
+curves or LUTs were taken from Blender, OpenColorIO configurations, any AgX
+repository or any other project's AgX implementation. All matrices are
+derived at run time from CodeBrix's own parameters; the default parameter
+values were fitted numerically against output of Blender's AgX view used as
+a black box. CodeBrix.Imaging includes no third-party LUTs.
+
+Colour primaries, white points and the sRGB transfer function are taken from
+the published standards (ITU-R BT.709, ITU-R BT.2020, Display P3 / SMPTE EG
+432-1, IEC 61966-2-1). The look uses the slope / offset / power / saturation
+form of the ASC Color Decision List.
+
+The deterministic dither hashes pixel coordinates with the 32-bit finaliser
+of MurmurHash3 by Austin Appleby, which its author placed in the public
+domain. No notice is required; it is recorded here for provenance.

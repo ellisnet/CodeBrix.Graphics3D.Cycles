@@ -3,7 +3,7 @@
 Copyright (c) 2026 Jeremy Ellis and contributors
 
 This maintained implementation exposes native Cycles scene authoring and Session
-control through 58 C functions in [cycles_host.h](cycles_host.h); the consumer
+control through the C functions of [cycles_host.h](cycles_host.h); the consumer
 reference (every export, struct, enum, error code, threading and ownership rule,
 the additive-only rule and the determinism statement) is [ABI.md](ABI.md). The .NET 10
 wrapper is in [src/CodeBrix.Graphics3D.Cycles](../../src/CodeBrix.Graphics3D.Cycles).
@@ -69,6 +69,19 @@ OpenColorIO configuration object changes, also when the new configuration keeps
 the scene-linear name of the old one; the overlay hands `util/colorspace.cpp`
 through unchanged, and the host gate's reload rounds check it. The pinned
 third-party snapshot remains unchanged.
+
+Colour management for callers (**PROVISIONAL**, ABI.md "Colour management") is a
+separate module, `color_processor.cpp`: OpenColorIO configurations (a file or a
+built-in configuration) and display/view processors built as Blender builds its
+display transform, applied in place to float32 RGB or RGBA buffers from any
+number of threads. Its only seam with the scene host is `host_errors.h` (the
+thread-local error of `cbc_host_error`); it keeps its own handles, never touches
+OpenColorIO's process-wide current configuration and never looks at hosts, so it
+can move into a library of its own unchanged. `native/tests/host/color_consumer.c`
+(`codebrix_host_color_test`, run by the host gate) covers it with
+`native/tests/host/configs/display/` (a CodeBrix test configuration with known
+transforms and a LUT found through its `search_path`) and OpenColorIO's built-in
+configurations.
 
 ## Phase D ABI additions (maintainer notes)
 
@@ -148,7 +161,7 @@ generates 786 native CPU reference films in fresh processes, checks exact export
 and retained registry metadata, exercises C and managed lifetimes, runs six color
 configuration rounds through both APIs, stresses concurrent native lifetimes,
 executes the additional C WebGPU lifecycle test, runs the ABI test on both
-backends (comparing its GPU films with the CPU films) and runs the example. Reference executables compile
+backends (comparing its GPU films with the CPU films) and runs the example and the colour management test. Reference executables compile
 the original upstream colorspace implementation directly; link maps verify that
 the corrected archive implementation is not used by those oracles. No fixture
 assets or implementation sources are downloaded.

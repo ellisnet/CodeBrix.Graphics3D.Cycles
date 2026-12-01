@@ -64,9 +64,20 @@ version and this native version.
   floats (3x4 row-major).
 - **Images** are tightly packed rows, row 0 at v = 0 (bottom), native-endian
   float/half.
-- **Render output** is raw scene-linear float32 RGBA, lower-left origin. The
-  library never encodes or decodes image files for the product profile; decode
-  textures in the application (for .NET, CodeBrix.Imaging) and pass pixels.
+- **Render output** is raw scene-linear float32 RGBA, lower-left origin, with
+  premultiplied (associated) alpha, as Cycles writes its Combined pass: alpha is
+  the pixel's coverage by the scene and red, green and blue are already
+  multiplied by it (with a transparent background, the background adds neither
+  colour nor alpha; antialiased edges and semi-transparent surfaces have alpha
+  below 1 and coverage-weighted colour). Measured on the CPU reference with an
+  emission triangle on a transparent film: every pixel had rgb = alpha * E
+  exactly, at the edges (alpha 0.03 to 0.97) and behind a half-transparent
+  surface (alpha 0.5). Blender divides colour by alpha (where alpha is neither 0
+  nor 1) before its display transform and multiplies it back afterwards; do the
+  same before a colour processor ("Colour management") when straight colour is
+  wanted. The library never encodes or decodes image files for the product
+  profile; decode textures in the application (for .NET, CodeBrix.Imaging) and
+  pass pixels.
   The delivered film (**PROVISIONAL**): before it uses a render's or bake's
   output, the host verifies that Cycles' output driver delivered the film it asked
   for: one tile of the render's size (the film, or the camera border's region) at
@@ -102,6 +113,7 @@ version and this native version.
 | `CBC_CANCELLED` | 4 | the render was cancelled |
 | `CBC_NOT_READY` | 5 | wrong state (host closing, nothing rendered yet, call from a callback, color config while hosts live, an edit of a baked volume) |
 | `CBC_SMALL_BUFFER` | 6 | output buffer too small; `required` holds the size |
+| `CBC_NOT_FOUND` | 7 | **PROVISIONAL**, colour management only: a named configuration file, built-in configuration, colour space, display, view or look does not exist; the message names it and, where they fit, the valid names |
 
 `cbc_host_error()` copies the calling thread's last message (thread-local,
 UTF-8, at most 2,047 bytes). A successful call clears it.
@@ -150,7 +162,8 @@ same host meets the practical criterion against a fresh CPU render.
 - A requested GPU render never falls back to the CPU.
 - `cbc_host_color_config_path`, `cbc_host_tier_config` and
   `cbc_host_pipeline_cache_config` are process-wide; call them before creating
-  hosts.
+  hosts. The colour management functions ("Colour management") are not
+  process-wide and are independent of hosts and of `cbc_host_color_config_path`.
 - Process exit with live hosts is supported (an exit hook closes them; it runs
   the release callbacks of their tiled images, "Tiled images").
 - A tiled image's read callback (**PROVISIONAL**) runs on native render threads
@@ -177,7 +190,8 @@ Rules:
   thread or on the thread that called `cbc_host_render`. It is never invoked
   concurrently with itself for the same host.
 - It must not call back into the library: every `cbc_host_` function except
-  `cbc_host_error` and `cbc_host_version` returns `CBC_NOT_READY` from inside a
+  `cbc_host_error`, `cbc_host_version` and the colour management functions
+  ("Colour management", which never touch a host) returns `CBC_NOT_READY` from inside a
   callback, with a message that names the callback ("Host functions cannot be
   called from an event callback"; the same for a tiled image's read and release
   callbacks, "Tiled images" below). (`cbc_host_cancel` is also refused there;
@@ -576,7 +590,7 @@ own files (for .NET, CodeBrix.Imaging) and serve their pixels.
   steps, the scene update), only during `cbc_host_render` and `cbc_host_bake`,
   and never concurrently with this host's other read and release callbacks:
   the host serializes them, so the caller's reader need not be thread-safe. It
-  must not call the library (`CBC_NOT_READY`, "Host functions cannot be called
+  must not call the library, the colour management functions excepted (`CBC_NOT_READY`, "Host functions cannot be called
   from a tiled image's read callback").
 - **Failure, never a Missing colour.** Cycles samples the texture's `Missing`
   colour for a tile that did not load (`KERNEL_TILE_LOAD_FAILED`); instead a
@@ -850,7 +864,137 @@ backend). In a scene with an
 approximate shadow catcher and an opaque background the film gains a background pass, which
 the kernel reads as a request to bake the world: the bake is the world's, as Cycles writes it.
 
-## Exports (ABI 1, 65 functions)
+## Colour management
+
+**PROVISIONAL.** OpenColorIO configurations and display/view processors turn
+scene-linear pixels (a film) into display pixels, for example Blender's AgX view
+on the sRGB display. They live in `color_processor.cpp`, apart from the scene
+host, and are independent of `cbc_host_color_config_path` (the process-wide
+configuration Cycles uses for texture colour spaces): opening, querying, using
+or releasing them never reads or changes that configuration, never depends on
+hosts (no `CBC_NOT_READY`), works while hosts exist or render, and is allowed
+from event, tiled-read and release callbacks. The native library is the only
+owner of OpenColorIO state; callers hold handles.
+
+**Configurations.** `cbc_host_color_config_open(path, &config)` opens a
+`config.ocio` (or an `.ocioz` archive); the configuration finds its LUT files
+through its own `search_path`, relative to the file's folder, so the whole
+configuration folder must stay together (for Blender, its
+`datafiles/colormanagement` folder; CodeBrix never ships Blender's files). A
+missing file is `CBC_NOT_FOUND`; a file OpenColorIO cannot read, parse or
+validate is `CBC_FAILED` with OpenColorIO's message.
+`cbc_host_color_config_builtin(name, &config)` opens one of OpenColorIO's
+built-in configurations by name, with or without `ocio://`, including the
+aliases `default`, `cg-config-latest` and `studio-config-latest` (an unknown
+name is `CBC_NOT_FOUND` and the message lists the names);
+`cbc_host_color_builtin_configs_json` lists them:
+
+```json
+{"ocioVersion":"2.5.2","default":"cg-config-v4.0.0_aces-v2.0_ocio-v2.5",
+ "configs":[{"name":"cg-config-v1.0.0_aces-v1.3_ocio-v2.1","uiName":"...","recommended":false}, ...]}
+```
+
+A configuration is immutable: one handle serves any number of queries and
+processors, from any number of threads. `cbc_host_color_config_json` describes
+it:
+
+```json
+{"origin":"file","location":"/abs/path/config.ocio","name":"","description":"...","profileVersion":"2.5",
+ "sceneLinear":"Linear Rec.709","defaultDisplay":"sRGB",
+ "displays":[{"name":"sRGB","defaultView":"Standard","views":[
+   {"name":"AgX","viewTransform":"AgX Base Rec.1886","colorSpace":"sRGB","looks":"",
+    "offeredLooks":["AgX - Punchy","AgX - Greyscale", ...]}, ...]}, ...],
+ "looks":[{"name":"AgX - Punchy","processSpace":"AgX Log","view":"AgX"}, ...],
+ "roles":{"scene_linear":"Linear Rec.709", ...},"colorSpaces":["Linear Rec.709", ...]}
+```
+
+`origin` is `file` (`location` the absolute path) or `builtin` (`location` the
+configuration's name, aliases resolved); `sceneLinear` is the colour space of
+the `scene_linear` role, or `null`. `displays` and their `views` are the active
+ones, in the configuration's order. A view's `looks` is the configuration's own
+look list for it (applied when a processor has no look). `offeredLooks` and a
+look's `view` follow Blender's naming convention: a look named
+`<view> - <name>` belongs to that view; Blender's Color Management panel offers
+a view its own looks when the configuration has any, otherwise the looks that
+belong to no view (measured in Blender 5.3: AgX offers the nine `AgX - ...`
+looks, Standard, Filmic, Khronos PBR Neutral and Raw the seven Filmic contrast
+looks). Processors accept any look; only an offered one reproduces a choice
+Blender can make.
+
+**Processors.** `cbc_host_color_processor_create(config, &settings, &processor)`
+takes a `CBCColorProcessorConfig` (56 bytes; `flags` and the reserved fields
+zero):
+
+| Field | Meaning |
+| --- | --- |
+| `source` | colour space or role of the input; `NULL` or empty: the `scene_linear` role (a Cycles film) |
+| `display` | an active display; `NULL` or empty: the default display |
+| `view` | an active view of that display; `NULL` or empty: the display's default view |
+| `look` | one look; `NULL`, empty or `None` (unless the configuration has a look of that name): no look |
+
+It builds the transform as Blender 5.3 builds the display transform of its image
+output at exposure 0, gamma 1, without white balance or curves
+(`libocio_display_processor.cc`): a `GroupTransform` of
+
+1. when a look is given and `LookTransform::GetLooksResultColorSpace` names a
+   colour space for it: a `LookTransform` from `source` to that colour space
+   (back to `source` when the view's colour space is data), the look's
+   colour space becoming the input of the next step;
+2. a `DisplayViewTransform` from that input to the display and view, with
+   `setLooksBypass` set when step 1 applied a look (so the view's own looks
+   apply only without one; a look whose result colour space is empty is
+   dropped, as in Blender);
+
+and takes OpenColorIO's default CPU processor of it (32-bit float, default
+optimization). An unknown `source`, `display`, `view` or `look` is
+`CBC_NOT_FOUND`, and the message names the value and lists the valid ones (as
+many as fit the message; `cbc_host_color_config_json` has them all); malformed
+settings are `CBC_INVALID`; a transform OpenColorIO cannot build is
+`CBC_FAILED`. `cbc_host_color_processor_json` describes the result:
+`source`, `display`, `view` and `look` (defaults resolved), `lookApplied`,
+`lookProcessSpace`, `viewLooks`, `isNoOp`, `hasChannelCrosstalk` and `cacheId`
+(OpenColorIO's id of the CPU processor: equal ids transform identically, which
+suits tagging output with the transform that made it).
+
+**Applying.** `cbc_host_color_processor_apply(processor, pixels, float_count,
+width, height, components, row_stride)` transforms float32 pixels in place:
+`height` rows of `width` pixels (each 1 to `INT32_MAX`), `components` 3 (RGB) or 4
+(RGBA) floats per pixel, rows `row_stride` floats apart (at least
+`width * components`); `float_count` must reach the last pixel,
+`(height - 1) * row_stride + width * components`. With 4 components the fourth
+float is never read or written (the library hands OpenColorIO three channels
+with a four-float pixel stride): pass straight colour; the library does not
+premultiply or unpremultiply (a Cycles film is premultiplied: "Conventions").
+Values are neither clamped nor sanitized beyond what the transform does.
+Rejected arguments leave the buffer unchanged.
+
+**Threads and lifetimes.** Every function is safe from any thread. Any number of
+threads may apply one processor at the same time to separate buffers or to
+separate row bands of one buffer: OpenColorIO's `CPUProcessor::apply` is `const`
+and keeps its scanline buffers per call, and the result does not depend on how
+an image is split (the host gate compares concurrent and banded applies with one
+single-threaded apply bit for bit). A processor holds everything it applies:
+releasing its configuration leaves it working. Releasing a processor while
+another thread applies it lets that apply finish first. A released (or never
+issued) handle is `CBC_INVALID` for every call, a second release included;
+handles are never reused. Unreleased handles live until process exit.
+
+**Fidelity.** Measured with Blender 5.3's own `config.ocio` (used by path, never
+copied) on a 33^3 grid over 0 to 16 plus neutrals over 26 stops, for sRGB and
+Display P3 with AgX and Standard, sRGB with Filmic and Khronos PBR Neutral, and
+looks (the nine AgX looks, Punchy on Display P3, Filmic and Standard with a
+contrast look). Against Blender's OpenColorIO library with the same construction
+(its PyOpenColorIO): at most 8.7e-5 (AgX - Punchy; 1.8e-5 for AgX alone, 4.5e-5
+for Standard at values up to 9), all of it the fast power approximation of that
+library's SIMD code, which this build does not compile: against the same library
+at lossless optimization this build differs by at most 5.3e-6. Against Blender's
+own 16-bit PNG output (`save_render` through the scene's colour management):
+at most 1 code for Standard, Filmic and Khronos PBR Neutral, at most 3 for AgX
+(7 for AgX - Punchy); Blender's library through PyOpenColorIO is itself up to 2
+codes from Blender's AgX output, a difference in Blender's output path that is
+not identified.
+
+## Exports (ABI 1)
 
 | Function | Purpose |
 | --- | --- |
@@ -912,6 +1056,15 @@ the kernel reads as a request to bake the world: the bake is the world's, as Cyc
 | `cbc_host_texture_limit` | **PROVISIONAL**: Cycles' texture limit, the largest image side a render or bake loads (0 = every image at its size) |
 | `cbc_host_bvh_spatial_split` | **PROVISIONAL**: Cycles' BVH spatial splits (0 = off, the default) |
 | `cbc_host_tile_size` | **PROVISIONAL**: Cycles' tile size of later renders and bakes, the finished tiles kept in memory (0 = one tile, the default; "Tiled rendering") |
+| `cbc_host_color_config_open` | **PROVISIONAL**: open an OpenColorIO configuration file ("Colour management") |
+| `cbc_host_color_config_builtin` | **PROVISIONAL**: open one of OpenColorIO's built-in configurations |
+| `cbc_host_color_builtin_configs_json` | **PROVISIONAL**: the built-in configurations and the OpenColorIO version as JSON |
+| `cbc_host_color_config_json` | **PROVISIONAL**: a configuration's displays, views, looks, roles and colour spaces as JSON |
+| `cbc_host_color_config_release` | **PROVISIONAL**: release a configuration handle |
+| `cbc_host_color_processor_create` | **PROVISIONAL**: a display/view processor (`CBCColorProcessorConfig`), built as Blender builds its display transform |
+| `cbc_host_color_processor_json` | **PROVISIONAL**: what a processor converts, as JSON |
+| `cbc_host_color_processor_apply` | **PROVISIONAL**: transform float32 RGB or RGBA pixels in place (alpha untouched; thread-safe) |
+| `cbc_host_color_processor_release` | **PROVISIONAL**: release a processor handle |
 
 ## Structs and enums
 
@@ -927,11 +1080,12 @@ the kernel reads as a request to bake the world: the bake is the world's, as Cyc
 | `CBCVersionInfo` | 96 | `struct_size`, `abi_version`, 2 reserved, `library_version[32]`, `cycles_revision[48]` |
 | `CBCEvent` | 56 | `struct_size`, `kind`, `samples_done`, `samples_total`, `elapsed_seconds`, `message`, `film`, `width`, `height` (the last three **PROVISIONAL**, trailing) |
 | `CBCBakeConfig` | 64 | `struct_size`, `width`, `height`, `samples`, `type`, `flags`, 2 reserved, `object`, `uv_attribute`, `aov_name`, reserved |
+| `CBCColorProcessorConfig` | 56 | **PROVISIONAL**: `struct_size`, `flags` (0), 2 reserved, `source`, `display`, `view`, `look` (UTF-8 names or `NULL`), reserved |
 
 Callback types: `CBCEventCallback`; `CBCImageTileReadCallback` and
 `CBCReleaseCallback` (**PROVISIONAL**, "Tiled images").
 
-Enums (values are fixed): backends (above); error codes (above); value kinds
+Enums (values are fixed): backends (above); error codes (above; 7 `CBC_NOT_FOUND` **PROVISIONAL**); value kinds
 `CBC_VALUE_*` 0..19 (18 `CBC_VALUE_QUATERNION` and 19 `CBC_VALUE_SPHERICAL_HARMONICS_REST` are
 geometry attributes only); property flags `CBC_PROPERTY_*` (1, 2, 4, 8, 16);
 attribute domains `CBC_ATTR_MESH`..`CBC_ATTR_CURVE_KEY_NORMAL` (1..10) and flags

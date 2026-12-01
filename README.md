@@ -28,7 +28,7 @@ XML documentation (IntelliSense) ships alongside the assembly.
 
 Platform names are `LinuxX64`, `LinuxArm64`, `LinuxRiscv64`, `WindowsX64`, `WindowsArm64`, `MacOSX64`, `MacOSArm64` and `Android`. A platform package exists only for a platform that has been validated, and an application that targets several platforms references several platform packages.
 
-Every platform package depends on the Core package at exactly its own version and, where its GPU backend uses WebGPU, on `CodeBrix.WebGpu.Native.MitLicenseForever`. The Core package has no NuGet dependencies.
+Every platform package depends on the Core package at exactly its own version and, where its GPU backend uses WebGPU, on `CodeBrix.WebGpu.Native.MitLicenseForever`. The Core package depends on `CodeBrix.Imaging.ApacheLicenseForever`.
 
 ## CodeBrix.Graphics3D.Cycles supports:
 
@@ -43,6 +43,7 @@ Every platform package depends on the Core package at exactly its own version an
 * .NET exceptions that carry the native status code and error text
 * A public low-level interop tier: by-name socket access, a status-code layer that mirrors the native C ABI one to one, and the raw P/Invoke declarations
 * Process-wide color configuration and WebGPU pipeline-tier selection, and the native node and property registry as JSON
+* Display images from renders through CodeBrix.Imaging view transforms, including an OpenColorIO color-management provider that applies a user-supplied configuration (such as Blender's AgX)
 
 The library works on raw pixel buffers only. Image file encoding and decoding belong to the CodeBrix.Imaging library.
 

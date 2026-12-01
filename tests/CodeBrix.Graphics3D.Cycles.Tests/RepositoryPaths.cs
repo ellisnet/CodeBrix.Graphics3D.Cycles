@@ -18,6 +18,9 @@ internal static class RepositoryPaths
 
     internal static string NativeHostHeader => Root == null ? null : Path.Combine(Root, "native", "host", "cycles_host.h");
 
+    // The colour management tests' display configuration (known transforms; its LUT is found through its search_path).
+    internal static string DisplayTestConfiguration => Root == null ? null : Path.Combine(Root, "native", "tests", "host", "configs", "display", "config.ocio");
+
     // Where native/tools/build_cycles.py places the Linux x64 native host.
     internal static string LinuxNativeHostLibrary => Root == null ? null : Path.Combine(Root, "native", "work", "cycles-build", "lib", "libcodebrix_cycles_host.so");
 

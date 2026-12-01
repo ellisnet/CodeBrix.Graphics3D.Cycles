@@ -726,6 +726,100 @@ public static unsafe class CyclesAbi
         }
     }
 
+    /// <summary><c>cbc_host_color_config_open</c> (provisional): opens an OpenColorIO configuration file.</summary>
+    /// <param name="path">The <c>config.ocio</c> (or <c>.ocioz</c>) path; its LUT files are found through its own search path.</param>
+    /// <param name="config">Receives the configuration handle (zero on failure).</param>
+    /// <returns>The native status (<see cref="NativeStatus.NotFound"/> for a missing file, <see cref="NativeStatus.Failed"/> for one OpenColorIO rejects).</returns>
+    public static NativeStatus ColorConfigOpen(string path, out ulong config) => (NativeStatus)Native.ColorConfigOpen(path, out config);
+
+    /// <summary><c>cbc_host_color_config_builtin</c> (provisional): opens one of OpenColorIO's built-in configurations.</summary>
+    /// <param name="name">The name, with or without <c>ocio://</c>, or <c>default</c>, <c>cg-config-latest</c> or <c>studio-config-latest</c>.</param>
+    /// <param name="config">Receives the configuration handle (zero on failure).</param>
+    /// <returns>The native status (<see cref="NativeStatus.NotFound"/> for an unknown name).</returns>
+    public static NativeStatus ColorConfigBuiltin(string name, out ulong config) => (NativeStatus)Native.ColorConfigBuiltin(name, out config);
+
+    /// <summary><c>cbc_host_color_builtin_configs_json</c> (provisional): the built-in configurations as UTF-8 JSON including the trailing NUL.</summary>
+    /// <param name="utf8">The destination (empty for a size query).</param>
+    /// <param name="required">Receives the byte count including the trailing NUL.</param>
+    /// <returns>The native status.</returns>
+    public static NativeStatus ColorBuiltinConfigsJson(Span<byte> utf8, out ulong required)
+    {
+        fixed (byte* data = utf8) return (NativeStatus)Native.ColorBuiltinConfigs(data, (ulong)utf8.Length, out required);
+    }
+
+    /// <summary><c>cbc_host_color_config_json</c> (provisional): a configuration as UTF-8 JSON including the trailing NUL.</summary>
+    /// <param name="config">The configuration handle.</param>
+    /// <param name="utf8">The destination (empty for a size query).</param>
+    /// <param name="required">Receives the byte count including the trailing NUL.</param>
+    /// <returns>The native status.</returns>
+    public static NativeStatus ColorConfigJson(ulong config, Span<byte> utf8, out ulong required)
+    {
+        fixed (byte* data = utf8) return (NativeStatus)Native.ColorConfigJson(config, data, (ulong)utf8.Length, out required);
+    }
+
+    /// <summary><c>cbc_host_color_config_release</c> (provisional): releases a configuration handle; its processors stay valid.</summary>
+    /// <param name="config">The configuration handle.</param>
+    /// <returns>The native status (<see cref="NativeStatus.Invalid"/> for a released or unknown handle).</returns>
+    public static NativeStatus ColorConfigRelease(ulong config) => (NativeStatus)Native.ColorConfigRelease(config);
+
+    /// <summary><c>cbc_host_color_processor_create</c> (provisional): creates a display/view processor with Blender's construction.</summary>
+    /// <param name="config">The configuration handle.</param>
+    /// <param name="source">The source colour space or role; null or empty for the <c>scene_linear</c> role.</param>
+    /// <param name="display">The display; null or empty for the default display.</param>
+    /// <param name="view">The view; null or empty for the display's default view.</param>
+    /// <param name="look">One look; null, empty or <c>None</c> for no look.</param>
+    /// <param name="processor">Receives the processor handle (zero on failure).</param>
+    /// <returns>The native status (<see cref="NativeStatus.NotFound"/> for an unknown colour space, display, view or look).</returns>
+    public static NativeStatus ColorProcessorCreate(ulong config, string source, string display, string view, string look, out ulong processor)
+    {
+        byte[] sourceText = Utf8OrNull(source), displayText = Utf8OrNull(display), viewText = Utf8OrNull(view), lookText = Utf8OrNull(look);
+        fixed (byte* sourceName = sourceText)
+        fixed (byte* displayName = displayText)
+        fixed (byte* viewName = viewText)
+        fixed (byte* lookName = lookText)
+        {
+            Native.ColorProcessorConfig settings = new()
+            {
+                Size = (uint)sizeof(Native.ColorProcessorConfig),
+                Source = sourceName,
+                Display = displayName,
+                View = viewName,
+                Look = lookName
+            };
+            return (NativeStatus)Native.ColorProcessorCreate(config, ref settings, out processor);
+        }
+    }
+
+    /// <summary><c>cbc_host_color_processor_json</c> (provisional): what a processor converts, as UTF-8 JSON including the trailing NUL.</summary>
+    /// <param name="processor">The processor handle.</param>
+    /// <param name="utf8">The destination (empty for a size query).</param>
+    /// <param name="required">Receives the byte count including the trailing NUL.</param>
+    /// <returns>The native status.</returns>
+    public static NativeStatus ColorProcessorJson(ulong processor, Span<byte> utf8, out ulong required)
+    {
+        fixed (byte* data = utf8) return (NativeStatus)Native.ColorProcessorJson(processor, data, (ulong)utf8.Length, out required);
+    }
+
+    /// <summary><c>cbc_host_color_processor_apply</c> (provisional): transforms float32 pixels in place; safe on several threads at once.</summary>
+    /// <param name="processor">The processor handle.</param>
+    /// <param name="pixels">The pixels; the span must reach the last pixel.</param>
+    /// <param name="width">The pixels per row.</param>
+    /// <param name="height">The rows.</param>
+    /// <param name="components">3 (RGB) or 4 (RGBA; the fourth float is never read or written).</param>
+    /// <param name="rowStride">The distance between rows in floats.</param>
+    /// <returns>The native status (<see cref="NativeStatus.Invalid"/> for sizes that do not fit).</returns>
+    public static NativeStatus ColorProcessorApply(ulong processor, Span<float> pixels, uint width, uint height, uint components, ulong rowStride)
+    {
+        fixed (float* data = pixels) return (NativeStatus)Native.ColorProcessorApply(processor, data, (ulong)pixels.Length, width, height, components, rowStride);
+    }
+
+    /// <summary><c>cbc_host_color_processor_release</c> (provisional): releases a processor handle.</summary>
+    /// <param name="processor">The processor handle.</param>
+    /// <returns>The native status (<see cref="NativeStatus.Invalid"/> for a released or unknown handle).</returns>
+    public static NativeStatus ColorProcessorRelease(ulong processor) => (NativeStatus)Native.ColorProcessorRelease(processor);
+
+    private static byte[] Utf8OrNull(string value) => value == null ? null : Encoding.UTF8.GetBytes(value + "\0");
+
     private static Native.BakeConfig BakeConfig(ulong node, in Rendering.BakeSettings settings, byte* uvName, byte* aovName) => new()
     {
         Size = (uint)sizeof(Native.BakeConfig),

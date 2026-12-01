@@ -8,7 +8,7 @@
       "version": "5.3.0 (b3f6262640f1a2f2d10b55b6ffccbf310ce0f981)",
       "license": "Apache-2.0 AND BSD-3-Clause AND MIT AND Zlib AND LicenseRef-Public-Domain",
       "source": "https://github.com/blender/cycles.git",
-      "use": "Filtered vendored native host, CPU reference and derived WGSL kernels. Registration, OCIO cache-identity and Android platform adaptations are generated from reviewed local snapshots by native/tools/build_cycles.py and build_cycles_android.py. Inventory: third_party/cycles-import.json.",
+      "use": "Filtered vendored native host, CPU reference and derived WGSL kernels. Registration and Android platform adaptations are generated from reviewed local snapshots by native/tools/build_cycles.py and build_cycles_android.py. Inventory: third_party/cycles-import.json.",
       "attribution": "Blender Foundation, Blender Authors, NVIDIA, Intel, Sony Pictures Imageworks, Larry Gritz, Industrial Light & Magic, Francois Beaune and appleseedhq, Inigo Quilez, Aladdin Enterprises, Lukas Hosek, Alexander Wilkie, Fernando Garcia Linan; exact notices retained per file. Two quaternion-to-rotation functions of util/math_float3x3.h are marked as adopted from Ceres Solver (Copyright Google Inc., BSD-3-Clause); its notice is supplied here because the file does not carry it. Public-domain adaptations also credit Austin Appleby (MurmurHash3), Fabian Giesen (half conversion) and NVIDIA Mesh Tools; complete retained comment notices are included.",
       "notices": [
         "third_party/licenses/Cycles-Apache-2.0.txt",
@@ -79,7 +79,7 @@
     {
       "id": "ocio",
       "name": "OpenColorIO",
-      "version": "2.4.2",
+      "version": "2.5.2",
       "license": "BSD-3-Clause",
       "source": "https://github.com/AcademySoftwareFoundation/OpenColorIO.git",
       "use": "Reviewed source snapshot in third_party/deps/ocio; built from this repository for the current Linux native proof.",
@@ -89,11 +89,11 @@
         "third_party/licenses/source-notices-ocio.txt",
         "third_party/licenses/CC-BY-4.0.txt"
       ],
-      "revision": "6918fad3f5d22ac3ef2397c754bf4268c2b58dd0",
+      "revision": "c52966a6677723d5bd2dbef0ccec3fed9cbc3790",
       "sonames": [
-        "libOpenColorIO.so.2.4"
+        "libOpenColorIO.so.2.5"
       ],
-      "conditions": "Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.",
+      "conditions": "Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and third_party/ocio-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.",
       "embeddedLicenseForms": [
         "BSD-2-Clause",
         "BSD-3-Clause",
@@ -162,7 +162,7 @@
     {
       "id": "yaml-cpp",
       "name": "yaml-cpp",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "license": "MIT",
       "source": "https://github.com/jbeder/yaml-cpp.git",
       "use": "Reviewed source snapshot in third_party/deps/yaml-cpp; built from this repository for the current Linux native proof.",
@@ -171,8 +171,8 @@
         "third_party/deps/yaml-cpp/LICENSE",
         "third_party/licenses/source-notices-yaml-cpp.txt"
       ],
-      "revision": "0579ae3d976091d7d664aa9d2527e0d0cff25763",
-      "conditions": "Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.",
+      "revision": "f7320141120f720aecc4c32be25586e7da9eb978",
+      "conditions": "Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and third_party/yaml-cpp-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.",
       "embeddedLicenseForms": [
         "MIT"
       ]
@@ -180,7 +180,7 @@
     {
       "id": "minizip",
       "name": "minizip-ng",
-      "version": "3.0.7",
+      "version": "4.0.10",
       "license": "Zlib",
       "source": "https://github.com/zlib-ng/minizip-ng.git",
       "use": "Reviewed source snapshot in third_party/deps/minizip; built from this repository for the current Linux native proof.",
@@ -189,11 +189,10 @@
         "third_party/deps/minizip/LICENSE",
         "third_party/licenses/source-notices-minizip.txt"
       ],
-      "revision": "241428886216f0f0efd6926efcaaaa13794e51bd",
-      "conditions": "Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and dependency-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.",
+      "revision": "f3ed731e27a97e30dffe076ed5e0537daae5c1bd",
+      "conditions": "Full per-file grants, embedded variants, modifications and exclusions are recorded in third_party/dependency-imports.json and third_party/minizip-license-review.json. Original third-party licenses remain in force; no relicensing to Apache-2.0.",
       "embeddedLicenseForms": [
-        "Zlib",
-        "Zlib AND LicenseRef-Public-Domain"
+        "Zlib"
       ]
     },
     {
@@ -645,10 +644,10 @@
     {
       "id": "imaging",
       "name": "CodeBrix.Imaging.ApacheLicenseForever",
-      "version": "1.0.290.858",
+      "version": "1.0.335.485",
       "license": "Apache-2.0",
       "source": "https://github.com/ellisnet/CodeBrix.Imaging",
-      "use": "External glTF example tool (tools/gltf) and managed tests only: decodes glTF texture images (PNG, JPEG) to RGBA8 for the Cycles image API; not referenced by the library, its NuGet package or the native renderer.",
+      "use": "Managed dependency of the library and its Core NuGet package (exact version, declared by the package; a separate package with its own notices, nothing of it is bundled): the OpenColorIO colour-management provider implements its view-transform interfaces and FilmBuffer.ToSceneLinearFilm returns its film type. Also used by the glTF example tool (tools/gltf) and the managed tests to decode glTF texture images (PNG, JPEG) to RGBA8 for the Cycles image API. Not used by the native renderer.",
       "attribution": "Jeremy Ellis and contributors; Six Labors and the other authors listed in the package notices.",
       "notices": [
         "third_party/licenses/CodeBrix.Imaging-THIRD-PARTY-NOTICES.txt"
@@ -699,12 +698,12 @@
     {
       "id": "ocio-embedded",
       "name": "SampleICC, xxHash and OCIO built-in configurations",
-      "version": "As embedded in OpenColorIO 2.4.2",
+      "version": "As embedded in OpenColorIO 2.5.2",
       "source": "https://github.com/AcademySoftwareFoundation/OpenColorIO.git",
-      "revision": "6918fad3f5d22ac3ef2397c754bf4268c2b58dd0",
+      "revision": "c52966a6677723d5bd2dbef0ccec3fed9cbc3790",
       "license": "BSD-3-Clause AND BSD-2-Clause AND LicenseRef-SunSoft-Permissive",
       "attribution": "International Color Consortium; Heidelberger Druckmaschinen AG; SunSoft, Inc.; Yann Collet; contributors to OpenColorIO and its built-in ACES configurations.",
-      "use": "SampleICC 1.2.6-derived profile headers, xxHash and six built-in OCIO configuration resources. No external color configuration is silently imported.",
+      "use": "SampleICC 1.2.6-derived profile headers, xxHash and the built-in OCIO configuration resources. No external color configuration is silently imported.",
       "conditions": "ICC Software License 0.2 is a BSD-style grant; preserve companion header and original SunSoft permission/non-endorsement notices. See source notice supplement.",
       "notices": [
         "third_party/deps/ocio/LICENSE",
@@ -750,7 +749,7 @@
     {
       "id": "upstream-documentation",
       "name": "OpenImageIO and OpenColorIO documentation",
-      "version": "Pinned OIIO 2.5.18.0 / OCIO 2.4.2 snapshots",
+      "version": "Pinned OIIO 2.5.18.0 / OCIO 2.5.2 snapshots",
       "source": "https://github.com/AcademySoftwareFoundation",
       "license": "CC-BY-4.0",
       "attribution": "Contributors to the OpenImageIO and OpenColorIO projects, as identified in the original retained documents.",
@@ -846,8 +845,8 @@
     },
     {
       "source": "https://github.com/AcademySoftwareFoundation/OpenColorIO.git",
-      "revision": "6918fad3f5d22ac3ef2397c754bf4268c2b58dd0",
-      "version": "2.4.2",
+      "revision": "c52966a6677723d5bd2dbef0ccec3fed9cbc3790",
+      "version": "2.5.2",
       "id": "ocio"
     },
     {
@@ -870,14 +869,14 @@
     },
     {
       "source": "https://github.com/jbeder/yaml-cpp.git",
-      "revision": "0579ae3d976091d7d664aa9d2527e0d0cff25763",
-      "version": "0.7.0",
+      "revision": "f7320141120f720aecc4c32be25586e7da9eb978",
+      "version": "0.8.0",
       "id": "yaml-cpp"
     },
     {
       "source": "https://github.com/zlib-ng/minizip-ng.git",
-      "revision": "241428886216f0f0efd6926efcaaaa13794e51bd",
-      "version": "3.0.7",
+      "revision": "f3ed731e27a97e30dffe076ed5e0537daae5c1bd",
+      "version": "4.0.10",
       "id": "minizip"
     },
     {
@@ -967,7 +966,7 @@
     "third_party/licenses/source-notices-oiio.txt": "35387a1c2342b2c7d36fcebcb862aa8765028a709b57fc5005c7c8d5799cac05",
     "third_party/licenses/CC-BY-4.0.txt": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
     "third_party/deps/ocio/LICENSE": "82a40c52065ee968aa62015735e84378ac11425db7a233e6a2dcd2c83fc24276",
-    "third_party/licenses/source-notices-ocio.txt": "68bd95dd965bd6f8619b5d721c81b16bdd19c2cb70c994982e540bdab3a86aec",
+    "third_party/licenses/source-notices-ocio.txt": "bf754519f3fcf578f0d67f414e39c5063f8bf7675aab3e8e78d56f70d0bab239",
     "third_party/deps/fmt/LICENSE.rst": "07580f2a3b35709ce703d523f447b242f6dfec7582a8c0df102c7fa2849375f8",
     "third_party/licenses/source-notices-fmt.txt": "b6a9d7990d1cb4413ba285bc05413b5daef1fc8d7ceb71d1893129f99feea373",
     "third_party/deps/robin-map/LICENSE": "ee5db94aaa0398f12870270ef815d0efc64818caf68f06535d5754d2c4f99120",
@@ -975,9 +974,9 @@
     "third_party/deps/pystring/LICENSE": "7b565d49be50a0490b38ae69d22f1e93ce9449546a99a8a1efcaf0ae922b7442",
     "third_party/licenses/source-notices-pystring.txt": "fdc3f3b8042b92c20bb434a6902e7146ec56cc9aeead2d0b9631c905772b33b2",
     "third_party/deps/yaml-cpp/LICENSE": "aa6fcc27be034e41e21dd832f9175bfe694a48491d9e14ff0fa278e19ad14f1b",
-    "third_party/licenses/source-notices-yaml-cpp.txt": "85015553d802e7a84aab300a25861831b34e5793554dc6258637cd95b7a07b26",
+    "third_party/licenses/source-notices-yaml-cpp.txt": "ebae75abf0ed45ad415f3b1937273722b6454580bf69d94654f9002e78cc4316",
     "third_party/deps/minizip/LICENSE": "675181c03fc1302a1c8554c00f7be9bb420c5dbc9dcc2013433cec144413de03",
-    "third_party/licenses/source-notices-minizip.txt": "94e895923a9f86d11ad6a8e9a133abcb773763a8491c641fb6f7d1ea9997fd03",
+    "third_party/licenses/source-notices-minizip.txt": "f25ae4d9ce0f3b38a0de7681f34bf0e1231f84b7fdbaa5f4ed8f3e17e85f5b4f",
     "third_party/licenses/OpenImageIO-embedded.txt": "9d40a7be66c2b31f376bbd952714912ff64c1416dabc890bfc3f694c0e3221b3",
     "third_party/licenses/CC0-1.0.txt": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
     "third_party/licenses/Android-NDK-LLVM-NOTICE.txt": "f96f763beb66a7ba7a667647fc64c0226ace875e590c831fdd9579ec1c1d91e1",
@@ -1011,7 +1010,7 @@
     "third_party/licenses/CodeBrix.WebGpu.Native-THIRD-PARTY-NOTICES.txt": "d720a3afba41db959910d9c453828b17f38a82b93f3b12d3c8e0d868edfa0d78",
     "third_party/licenses/LICENSE-WgpuNative.txt": "b14697c11fd0a05566ad88ee37f6ae3e38f43fd043820748fa75e0d26c56aa5b",
     "third_party/licenses/Gltf2-THIRD-PARTY-NOTICES.txt": "2305f3904c86c9ca5e041439ff3418d4ca27f772a91ddd7a9b1912d4815918ab",
-    "third_party/licenses/CodeBrix.Imaging-THIRD-PARTY-NOTICES.txt": "eedbfc334c2f47edabd75a47d3bbdc1e3a4aecfe02e5a1a1640c7055c2df3f1a",
+    "third_party/licenses/CodeBrix.Imaging-THIRD-PARTY-NOTICES.txt": "efeef3c32dca3c02eb4357f3e3f924782f21c75ce3919074f2aeb555bc69172c",
     "parity/ASSETS.md": "b816b5e338bc419cc7529b097f839b4ba832f14ece4a3ac589461fbaa36c3a27",
     "third_party/deps/tiff/LICENSE.md": "0780558a8bfba0af1160ec1ff11ade4f41c0d7deafd6ecfc796b492a788e380d",
     "third_party/licenses/source-notices-tiff.txt": "f1264dcae5ffbf32362490e215b3ed7e61a78a743f648e56ff6e39164bf66ebb",

@@ -17,8 +17,9 @@ taken from the package, by exact name. The result is the reviewed manifest that
 audit.py --package compares the package with, written to <folder>/audit/.
 
 Also required: one version across the family, an exact .Core dependency and the
-exact WebGPU runtime dependency on every platform package that needs it, and no
-dependencies and no natives on .Core. A payload whose native sources changed since
+exact WebGPU runtime dependency on every platform package that needs it, and on
+.Core no natives and exactly one dependency, the exact CodeBrix.Imaging version
+the library project pins. A payload whose native sources changed since
 the commit it was built from (its sourceCommit) is reported as stale, because a package
 can be packed but not published from it. Staleness is judged per build profile:
 osx-arm64 (Cycles-with-Metal) by METAL_SOURCES (tools/licensing/metal_sources.py),
@@ -42,6 +43,7 @@ from metal_sources import METAL_SOURCES
 SUFFIX='.ApacheLicenseForever'
 CORE='CodeBrix.Graphics3D.Cycles.Core'+SUFFIX
 WEBGPU='CodeBrix.WebGpu.Native.MitLicenseForever'
+IMAGING='CodeBrix.Imaging.ApacheLicenseForever'
 PLATFORMS={'CodeBrix.Graphics3D.Cycles.LinuxX64'+SUFFIX:'linux-x64','CodeBrix.Graphics3D.Cycles.MacOSArm64'+SUFFIX:'osx-arm64'}
 # The payload's GPU backend does not use the WebGPU runtime (osx-arm64: Cycles' own Metal device).
 NO_WEBGPU={'CodeBrix.Graphics3D.Cycles.MacOSArm64'+SUFFIX}
@@ -146,9 +148,11 @@ def expected_files(package_id,archive,nuspec,payloads={}):
  return files,stale(rid,provenance)
 
 
-def check_dependencies(package_id,dependencies,version,webgpu_pin):
+def check_dependencies(package_id,dependencies,version,webgpu_pin,imaging_pin):
  if package_id==CORE:
-  if dependencies:raise RuntimeError(f'{CORE} must have no dependencies; it has {dependencies}')
+  wanted={IMAGING:f'[{imaging_pin}]'}
+  if {name:normal(value) for name,value in dependencies.items()}!={name:normal(value) for name,value in wanted.items()}:
+   raise RuntimeError(f'{CORE} dependencies are {dependencies}, expected {wanted}')
   return
  wanted={CORE:f'[{version}]'}
  if package_id not in NO_WEBGPU:wanted[WEBGPU]=f'[{webgpu_pin}]'
@@ -170,12 +174,13 @@ def main():
  if not packages:raise SystemExit(f'No packages in {args.folder}')
  project=(ROOT/'src/CodeBrix.Graphics3D.Cycles/CodeBrix.Graphics3D.Cycles.csproj').read_text()
  webgpu_pin=re.search(r'Include="'+re.escape(WEBGPU)+r'" Version="\[([^\]]+)\]"',project).group(1)
+ imaging_pin=re.search(r'Include="'+re.escape(IMAGING)+r'" Version="\[([^\]]+)\]"',project).group(1)
  output=args.folder/'audit';output.mkdir(exist_ok=True);seen=[];warnings=[]
  for package in packages:
   with zipfile.ZipFile(package) as archive:
    package_id,version,dependencies,nuspec=nuspec_of(archive)
    if normal(version)!=normal(args.version):raise RuntimeError(f'{package.name} has version {version}, expected {args.version}')
-   check_dependencies(package_id,dependencies,version,webgpu_pin)
+   check_dependencies(package_id,dependencies,version,webgpu_pin,imaging_pin)
    files,warning=expected_files(package_id,archive,nuspec,payloads)
   if warning:warnings.append(warning)
   manifest=output/(package_id+'.payload-manifest.json')

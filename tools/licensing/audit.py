@@ -28,7 +28,8 @@ ALLOWED={'Apache-2.0','MIT','BSD-2-Clause','BSD-3-Clause','ISC','Zlib','BSL-1.0'
 KEYWORDS=re.compile(r'\b(?:A?GPL|LGPL|SSPL)(?:[-. ]?[0-9]|\b)|General Public License|'
                     r'Mozilla Public License|\b(?:MPL|CDDL|EPL)-[0-9]|CC-BY-(?:NC|ND|SA)|'
                     r'JSON License',re.I)
-TAG=re.compile(r'^\s*(?://|#|/\*|\*)?\s*SPDX-License-Identifier:\s*(.+?)(?:\*/)?$',re.M)
+# A file may start with a UTF-8 byte order mark (U+FEFF), which \s does not match.
+TAG=re.compile(r'^\ufeff?\s*(?://|#|/\*|\*)?\s*SPDX-License-Identifier:\s*(.+?)(?:\*/)?$',re.M)
 CODE={'.py','.cpp','.c','.h','.hpp','.cxx','.cc','.cs','.wgsl','.cmake','.sh','.rs'}
 EXCEPTIONS='third_party/license-review-exceptions.json'
 COMPILED_MAGIC=(b'\x7fELF',b'!<arch>\n',b'MZ',b'\x00asm',

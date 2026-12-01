@@ -86,13 +86,13 @@ def main():
         targets = ['codebrix_cycles_host', *['codebrix_host_'+n for n in
             ['cpu_test', 'gpu_test', 'reload_test', 'concurrency_test',
              'session_reference', 'session64_reference', 'image_reference',
-             'abi_test', 'example_test']], 'codebrix_cycles_oracle']
+             'abi_test', 'example_test', 'color_test']], 'codebrix_cycles_oracle']
         call([sys.executable, ROOT/'tools/build_cycles.py', '--jobs', args.jobs,
               *[v for target in targets for v in ('--target', target)]], 'build', 1800)
         expected = set(re.findall(r'\b(cbc_host_\w+)\(', (ROOT/'host/cycles_host.h').read_text()))
         exports = call(['nm', '-D', '--defined-only', library], 'exports')
         actual = {line.split()[-1].split('@')[0] for line in exports.splitlines()} - {'CBC_HOST_EXPERIMENT_1'}
-        assert actual == expected and len(actual) == 65
+        assert actual == expected and len(actual) == 74
         for kind in ['session', 'session64', 'image']:
             link_map = (build/f'codebrix_host_{kind}_reference.map').read_text()
             assert 'CMakeFiles/codebrix_host_reference_color.dir/src/util/colorspace.cpp.o' in link_map
@@ -141,6 +141,16 @@ def main():
         for name in ['guarded', 'after-invalid']:
             compare(stress_output/(name+'.rgba.bin'), refs/'a/output/case.177.rgba.bin', bitwise=True)
 
+        # The colour management functions (display/view processors, PROVISIONAL): configurations, known values,
+        # rejections, concurrent applies and lifetimes, and their independence from the process-wide configuration:
+        # the textured host's films before, during and after the colour calls equal the a.ocio image reference.
+        color = destination('color')
+        rows = report([binary/'codebrix_host_color_test', ROOT/'tests/host/configs', refs/'a/output', color], 'color')
+        assert rows[0]['knownValueProcessors'] == 9 and rows[0]['concurrentApplies'] == 32 and rows[0]['callbackCalls']
+        assert rows[0]['processConfigurationChangedWithLiveColorHandles'] and rows[0]['rejections'] == 30
+        for name in rows[0]['films']:
+            compare(color/(name+'.rgba.bin'), refs/'a/output/case.177.rgba.bin', bitwise=True)
+
         if not args.cpu_only:
             for project in ['HostLifecycle', 'ImageModes', 'ColorReload']:
                 call(['dotnet', 'build', REPO/'tools/hosttests'/project/(project+'.csproj'), '-c', 'Release',
@@ -155,6 +165,7 @@ def main():
             managed_reload = destination('managed-reload')
             rows = report(['dotnet', managed['ColorReload'], managed['ImageModes'], refs, managed_reload], 'managed-reload')
             assert rows[-1]['sameManagedProcess'] and rows[-1]['films'] == 1560
+            assert rows[-1]['colorHandlesAcrossRounds'] and rows[-1]['colorConfigurationsOpened'] == 6
             for i in range(6):
                 for case in range(260):
                     name = f'case.{case}.rgba.bin'
@@ -234,7 +245,7 @@ def main():
                                         referenceSha256=reference_hashes, commands=commands))
         if args.cpu_only:
             state.update(cpuOnly=True, skipped='managed (.NET) consumers and every GPU step (--cpu-only)')
-        state.update(complete=True, passed=True, phase='complete', exportCount=65,
+        state.update(complete=True, passed=True, phase='complete', exportCount=74,
                      independentReferenceFilms=786, comparisons=len(comparisons), results=results,
                      maximumAbsoluteError=max(row['maximumAbsoluteError'] for row in comparisons),
                      practicalFailures=sum(row['practicalFailures'] for row in comparisons),

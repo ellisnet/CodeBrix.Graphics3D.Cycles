@@ -1,6 +1,6 @@
 Source notice supplement for minizip
 Origin: https://github.com/zlib-ng/minizip-ng.git
-Pin: 241428886216f0f0efd6926efcaaaa13794e51bd
+Pin: f3ed731e27a97e30dffe076ed5e0537daae5c1bd
 Collected verbatim comment blocks from the reviewed snapshot.
 Identical notices are grouped; original source notices remain intact.
 Complete component license texts and selected licenses are in the root notices.
@@ -8,12 +8,18 @@ Complete component license texts and selected licenses are in the root notices.
 Sources:
 third_party/deps/minizip/CMakeLists.txt
 
-#***************************************************************************
-# Copyright (C) 2017-2020 Nathan Moinvaziri
-#                         https://github.com/zlib-ng/minizip-ng
-# Copyright (C)      2016 Matthias Schmieder
-#                         schmieder.matthias@gmail.com
-#***************************************************************************
+# minizip-ng project
+#
+# Copyright (C) Nathan Moinvaziri
+#   https://github.com/zlib-ng/minizip-ng
+# Copyright (C) 2016 Matthias Schmieder
+#   schmieder.matthias@gmail.com
+
+Sources:
+third_party/deps/minizip/cmake/detect-sanitizer.cmake
+
+# detect-sanitizer.cmake -- Detect supported compiler sanitizer flags
+# Licensed under the Zlib license, see LICENSE.md for details
 
 Sources:
 third_party/deps/minizip/minigzip.c
@@ -21,7 +27,7 @@ third_party/deps/minizip/minigzip.c
 /* minigzip.c
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -34,7 +40,7 @@ third_party/deps/minizip/minizip.c
 /* minizip.c
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 1998-2010 Gilles Vollant
      https://www.winimage.com/zLibDll/minizip.html
@@ -49,38 +55,8 @@ third_party/deps/minizip/mz.h
 /* mz.h -- Errors codes, zip flags and magic
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
-
-   This program is distributed under the terms of the same license as zlib.
-   See the accompanying LICENSE file for the full text of the license.
-*/
-
-Sources:
-third_party/deps/minizip/mz_compat.c
-
-/* mz_compat.c -- Backwards compatible interface for older versions
-   part of the minizip-ng project
-
-   Copyright (C) 2010-2021 Nathan Moinvaziri
-     https://github.com/zlib-ng/minizip-ng
-   Copyright (C) 1998-2010 Gilles Vollant
-     https://www.winimage.com/zLibDll/minizip.html
-
-   This program is distributed under the terms of the same license as zlib.
-   See the accompanying LICENSE file for the full text of the license.
-*/
-
-Sources:
-third_party/deps/minizip/mz_compat.h
-
-/* mz_compat.h -- Backwards compatible interface for older versions
-   part of the minizip-ng project
-
-   Copyright (C) 2010-2021 Nathan Moinvaziri
-     https://github.com/zlib-ng/minizip-ng
-   Copyright (C) 1998-2010 Gilles Vollant
-     https://www.winimage.com/zLibDll/minizip.html
 
    This program is distributed under the terms of the same license as zlib.
    See the accompanying LICENSE file for the full text of the license.
@@ -92,7 +68,7 @@ third_party/deps/minizip/mz_crypt.c
 /* mz_crypt.c -- Crypto/hash functions
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -105,7 +81,7 @@ third_party/deps/minizip/mz_crypt.h
 /* mz_crypt.h -- Crypto/hash functions
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -118,7 +94,7 @@ third_party/deps/minizip/mz_crypt_apple.c
 /* mz_crypt_apple.c -- Crypto/hash functions for Apple
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -131,7 +107,7 @@ third_party/deps/minizip/mz_crypt_openssl.c
 /* mz_crypt_openssl.c -- Crypto/hash functions for OpenSSL
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -139,12 +115,12 @@ third_party/deps/minizip/mz_crypt_openssl.c
 */
 
 Sources:
-third_party/deps/minizip/mz_crypt_win32.c
+third_party/deps/minizip/mz_crypt_winvista.c
 
-/* mz_crypt_win32.c -- Crypto/hash functions for Windows
+/* mz_crypt_winrt.c -- Crypto/hash functions for Windows Vista or later
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) 2010-2022 Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -152,9 +128,17 @@ third_party/deps/minizip/mz_crypt_win32.c
 */
 
 Sources:
-third_party/deps/minizip/mz_crypt_win32.c
+third_party/deps/minizip/mz_crypt_winxp.c
 
-/* Adapted from RFC4634 &Igor Pavlov's 2010 public domain implementation */
+/* mz_crypt_win32.c -- Crypto/hash functions for Windows XP
+   part of the minizip-ng project
+
+   Copyright (C) Nathan Moinvaziri
+     https://github.com/zlib-ng/minizip-ng
+
+   This program is distributed under the terms of the same license as zlib.
+   See the accompanying LICENSE file for the full text of the license.
+*/
 
 Sources:
 third_party/deps/minizip/mz_os.c
@@ -162,7 +146,7 @@ third_party/deps/minizip/mz_os.c
 /* mz_os.c -- System functions
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 1998-2010 Gilles Vollant
      https://www.winimage.com/zLibDll/minizip.html
@@ -177,7 +161,7 @@ third_party/deps/minizip/mz_os.h
 /* mz_os.h -- System functions
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -190,7 +174,7 @@ third_party/deps/minizip/mz_os_posix.c
 /* mz_os_posix.c -- System functions for posix
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -203,7 +187,7 @@ third_party/deps/minizip/mz_os_win32.c
 /* mz_os_win32.c -- System functions for Windows
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -216,7 +200,7 @@ third_party/deps/minizip/mz_strm.c
 /* mz_strm.c -- Stream interface
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -229,7 +213,7 @@ third_party/deps/minizip/mz_strm.h
 /* mz_strm.h -- Stream interface
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -244,7 +228,7 @@ third_party/deps/minizip/mz_strm_buf.c
 
    This version of ioapi is designed to buffer IO.
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -259,7 +243,7 @@ third_party/deps/minizip/mz_strm_buf.h
 
    This version of ioapi is designed to buffer IO.
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -272,7 +256,7 @@ third_party/deps/minizip/mz_strm_bzip.c
 /* mz_strm_bzip.c -- Stream for bzip inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -285,7 +269,7 @@ third_party/deps/minizip/mz_strm_bzip.h
 /* mz_strm_bzip.h -- Stream for bzip inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -298,7 +282,7 @@ third_party/deps/minizip/mz_strm_libcomp.c
 /* mz_strm_libcomp.c -- Stream for apple compression
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -311,7 +295,7 @@ third_party/deps/minizip/mz_strm_libcomp.h
 /* mz_strm_libcomp.h -- Stream for apple compression
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -324,7 +308,7 @@ third_party/deps/minizip/mz_strm_lzma.c
 /* mz_strm_lzma.c -- Stream for lzma inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -337,7 +321,7 @@ third_party/deps/minizip/mz_strm_lzma.h
 /* mz_strm_lzma.h -- Stream for lzma inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as lzma.
@@ -355,7 +339,7 @@ third_party/deps/minizip/mz_strm_mem.c
 
    Based on Unzip ioapi.c version 0.22, May 19th, 2003
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 2003 Justin Fletcher
    Copyright (C) 1998-2003 Gilles Vollant
@@ -371,7 +355,7 @@ third_party/deps/minizip/mz_strm_mem.h
 /* mz_strm_mem.h -- Stream for memory access
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -384,7 +368,7 @@ third_party/deps/minizip/mz_strm_os.h
 /* mz_sstrm_os.h -- Stream for filesystem access
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -397,7 +381,7 @@ third_party/deps/minizip/mz_strm_os_posix.c
 /* mz_strm_posix.c -- Stream for filesystem access for posix/linux
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Modifications for Zip64 support
      Copyright (C) 2009-2010 Mathias Svensson
@@ -415,7 +399,7 @@ third_party/deps/minizip/mz_strm_os_win32.c
 /* mz_strm_win32.c -- Stream for filesystem access for windows
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 2009-2010 Mathias Svensson
      Modifications for Zip64 support
@@ -433,7 +417,7 @@ third_party/deps/minizip/mz_strm_pkcrypt.c
 /* mz_strm_pkcrypt.c -- Code for traditional PKWARE encryption
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
    Copyright (C) 1998-2005 Gilles Vollant
       Modifications for Info-ZIP crypting
@@ -459,7 +443,7 @@ third_party/deps/minizip/mz_strm_pkcrypt.h
 /* mz_strm_pkcrypt.h -- Code for traditional PKWARE encryption
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -472,7 +456,7 @@ third_party/deps/minizip/mz_strm_split.c
 /* mz_strm_split.c -- Stream for split files
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -485,7 +469,7 @@ third_party/deps/minizip/mz_strm_split.h
 /* mz_strm_split.h -- Stream for split files
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -498,7 +482,7 @@ third_party/deps/minizip/mz_strm_wzaes.c
 /* mz_strm_wzaes.c -- Stream for WinZip AES encryption
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
    Copyright (C) 1998-2010 Brian Gladman, Worcester, UK
 
@@ -512,7 +496,7 @@ third_party/deps/minizip/mz_strm_wzaes.h
 /* mz_strm_wzaes.h -- Stream for WinZIP AES encryption
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -525,7 +509,7 @@ third_party/deps/minizip/mz_strm_zlib.c
 /* mz_strm_zlib.c -- Stream for zlib inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -538,7 +522,7 @@ third_party/deps/minizip/mz_strm_zlib.h
 /* mz_strm_zlib.h -- Stream for zlib inflate/deflate
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -551,7 +535,7 @@ third_party/deps/minizip/mz_strm_zstd.c
 /* mz_strm_zstd.c -- Stream for zstd compress/decompress
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
    Authors: Force Charlie
       https://github.com/fcharlie
@@ -567,7 +551,7 @@ third_party/deps/minizip/mz_strm_zstd.h
    Version 2.9.2, February 12, 2020
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
       https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -580,7 +564,7 @@ third_party/deps/minizip/mz_zip.c
 /* zip.c -- Zip manipulation
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 2009-2010 Mathias Svensson
      Modifications for Zip64 support
@@ -600,7 +584,7 @@ third_party/deps/minizip/mz_zip.h
 /* mz_zip.h -- Zip manipulation
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
    Copyright (C) 2009-2010 Mathias Svensson
      Modifications for Zip64 support
@@ -618,7 +602,7 @@ third_party/deps/minizip/mz_zip_rw.c
 /* mz_zip_rw.c -- Zip reader/writer
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.
@@ -631,7 +615,7 @@ third_party/deps/minizip/mz_zip_rw.h
 /* mz_zip_rw.h -- Zip reader/writer
    part of the minizip-ng project
 
-   Copyright (C) 2010-2021 Nathan Moinvaziri
+   Copyright (C) Nathan Moinvaziri
      https://github.com/zlib-ng/minizip-ng
 
    This program is distributed under the terms of the same license as zlib.

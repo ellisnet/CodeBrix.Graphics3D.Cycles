@@ -1,0 +1,81 @@
+# Copyright (c) 2026 Jeremy Ellis and contributors
+# SPDX-License-Identifier: Apache-2.0
+# A small display configuration for the colour management tests (native/tests/host/color_consumer.c and the managed
+# tests): every transform has a known result. luts/curve.spi1d is found through search_path, relative to this file.
+ocio_profile_version: 2
+
+environment:
+  {}
+search_path: luts
+strictparsing: true
+luma: [0.2126, 0.7152, 0.0722]
+name: CodeBrix display test configuration
+description: Known transforms for the colour management tests.
+
+roles:
+  default: lin
+  scene_linear: lin
+  data: raw
+  color_timing: log
+
+file_rules:
+  - !<Rule> {name: Default, colorspace: default}
+
+displays:
+  Test:
+    - !<View> {name: Gamma, colorspace: gamma}
+    - !<View> {name: Graded, colorspace: gamma, looks: +half}
+    - !<View> {name: Curve, colorspace: curve}
+    - !<View> {name: Raw, colorspace: raw}
+  Other:
+    - !<View> {name: Raw, colorspace: raw}
+    - !<View> {name: Gamma, colorspace: gamma}
+
+active_displays: []
+active_views: []
+
+looks:
+  - !<Look>
+    name: half
+    process_space: lin
+    transform: !<MatrixTransform> {matrix: [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 1]}
+
+  - !<Look>
+    name: Gamma - Double
+    process_space: log
+    transform: !<MatrixTransform> {offset: [1, 1, 1, 0]}
+
+colorspaces:
+  - !<ColorSpace>
+    name: lin
+    description: The scene-linear reference.
+    isdata: false
+
+  - !<ColorSpace>
+    name: raw
+    description: Data; conversions to and from it are no-ops.
+    isdata: true
+
+  - !<ColorSpace>
+    name: gamma
+    description: The square root of the reference (negative values clamp to zero).
+    isdata: false
+    from_scene_reference: !<ExponentTransform> {value: [2, 2, 2, 1], direction: inverse}
+
+  - !<ColorSpace>
+    name: log
+    description: The base-2 logarithm of the reference.
+    isdata: false
+    from_scene_reference: !<LogTransform> {base: 2}
+
+  - !<ColorSpace>
+    name: curve
+    description: The 1D LUT luts/curve.spi1d over 0 to 1, linear interpolation.
+    isdata: false
+    from_scene_reference: !<FileTransform> {src: curve.spi1d, interpolation: linear}
+
+  - !<ColorSpace>
+    name: doubled
+    description: Twice the reference.
+    isdata: false
+    to_scene_reference: !<MatrixTransform> {matrix: [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 1]}
