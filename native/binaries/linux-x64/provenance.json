@@ -1,12 +1,12 @@
 {
   "rid": "linux-x64",
-  "created": "2026-11-16T10:12:10-0800",
-  "sourceCommit": "52b680efc90b2adaf62eb965ed2334a2c85a50f0",
+  "created": "2026-12-22T13:13:09-0800",
+  "sourceCommit": "fb181166f230557e028489965e6fd6dfe890e843",
   "scope": "Reviewed linux-x64 product binaries: Cycles with its CPU device and the CodeBrix WGSL/WebGPU device behind the CodeBrix C API.",
   "sources": {
     "cyclesRevision": "b3f6262640f1a2f2d10b55b6ffccbf310ce0f981",
-    "dependencyManifestSha256": "8cb87ed43fb98cb7d462bc61dcd19b6b43afe915059d12bc0e3cda8832821aff",
-    "dependencyImportsSha256": "178a768b0fccfad71c403eca762266b5ea8eb32f5ed408cfc0c19ed45d4a902b",
+    "dependencyManifestSha256": "e0def7bc18b5919c782cde08930bbeb2696d32f76a77c5fbfa9d077b1709212b",
+    "dependencyImportsSha256": "d7a7d8736758f1037eb42f4bd6e9914307ef06fa53eb1d4b15dd0d50db78da58",
     "registrationPatchSha256": "e07e5125277b4d0fcbdd24474e292804a37f8174fd7211a39d1dab90bb947fc1"
   },
   "toolchain": {
@@ -44,14 +44,14 @@
       "-DCMAKE_PROJECT_Cycles_INCLUDE=/src/native/tools/inject_cycles.cmake",
       "-DCODEBRIX_CYCLES_OVERLAY=/src/native/work/cycles-overlay",
       "-DCODEBRIX_CYCLES_OVERLAY_COMMAND=/opt/python/cp312-cp312/bin/python;/src/native/tools/build_cycles.py;--overlay-check",
-      "-DCODEBRIX_WEBGPU_PACKAGE=<home>/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.300.210",
+      "-DCODEBRIX_WEBGPU_PACKAGE=<home>/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.341.200",
       "-DTHREADS_PREFER_PTHREAD_FLAG:BOOL=ON",
       "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
       "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--as-needed -Wl,--exclude-libs,libstdc++_nonshared.a",
       "-DCMAKE_MODULE_LINKER_FLAGS=-Wl,--as-needed -Wl,--exclude-libs,libstdc++_nonshared.a",
       "-DCMAKE_EXE_LINKER_FLAGS=-Wl,--as-needed -Wl,--exclude-libs,libstdc++_nonshared.a",
       "-DCMAKE_VISIBILITY_INLINES_HIDDEN:BOOL=ON",
-      "-DCMAKE_INSTALL_RPATH=$ORIGIN/../lib;$ORIGIN/../../dependencies/install/lib;<home>/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.300.210/runtimes/linux-x64/native",
+      "-DCMAKE_INSTALL_RPATH=$ORIGIN/../lib;$ORIGIN/../../dependencies/install/lib;<home>/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.341.200/runtimes/linux-x64/native",
       "-DWITH_CYCLES_OPENIMAGEDENOISE=ON",
       "-DOPENIMAGEDENOISE_ROOT_DIR=/src/native/work/dependencies/install",
       "-DWITH_CYCLES_PATH_GUIDING=OFF",
@@ -78,7 +78,7 @@
       "codebrix_cycles_host",
       "codebrix_cycles_oracle",
       "--parallel",
-      "6"
+      "10"
     ]
   ],
   "cpuKernelCompile": {
@@ -155,7 +155,7 @@
   },
   "webGpuRuntime": {
     "id": "CodeBrix.WebGpu.Native.MitLicenseForever",
-    "version": "1.0.300.210",
+    "version": "1.0.341.200",
     "path": "runtimes/linux-x64/native/libcodebrix_wgpu.so",
     "sha256": "5a61096ef092ae3fb6638189f1ea9fe7a99350f21376f5ea1ce9b22afce35b2b"
   },
@@ -228,10 +228,10 @@
       "runtimeSha256": "c5593993a3803adeaa9355da7233ef8ea9bb8d3422069bcc9979b417c3eba7f3",
       "unstrippedSha256": "cb9f024e7c329c0e3a04a9ebe0d50129004a0df75ae38930eb7927bb426dd4b4"
     },
-    "libOpenColorIO.so.2.4": {
-      "runtime": "runtime/libOpenColorIO.so.2.4",
-      "unstripped": "unstripped/libOpenColorIO.so.2.4",
-      "buildSource": "native/work/dependencies/install/lib/libOpenColorIO.so.2.4.2",
+    "libOpenColorIO.so.2.5": {
+      "runtime": "runtime/libOpenColorIO.so.2.5",
+      "unstripped": "unstripped/libOpenColorIO.so.2.5",
+      "buildSource": "native/work/dependencies/install/lib/libOpenColorIO.so.2.5.2",
       "needed": [
         "libexpat.so.1",
         "libImath-3_1.so.29",
@@ -239,7 +239,8 @@
         "libstdc++.so.6",
         "libm.so.6",
         "libgcc_s.so.1",
-        "libc.so.6"
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
       ],
       "runpath": [
         "$ORIGIN"
@@ -257,8 +258,8 @@
         "minizip",
         "ocio-embedded"
       ],
-      "runtimeSha256": "e3444b63d49bb254954388a1bcbf043c339f88024ffce97fae9d02a9d1acccdd",
-      "unstrippedSha256": "abc0110636ba077e5fd388edae5424189d29d6fc5912534a3c91898bbd9959ba"
+      "runtimeSha256": "9efe97c9b490dca8d0ebfac49eb63872ee2619969b678f4af0b6de7dfec76cfe",
+      "unstrippedSha256": "d7ad35013a436b8bbc69afb6f5b8d61bb9fb9798e5feebad4d5e97ca2b765651"
     },
     "libOpenEXR-3_1.so.30": {
       "runtime": "runtime/libOpenEXR-3_1.so.30",
@@ -519,7 +520,7 @@
         "libOpenImageDenoise.so.2",
         "libOpenImageIO.so.2.5",
         "libOpenImageIO_Util.so.2.5",
-        "libOpenColorIO.so.2.4",
+        "libOpenColorIO.so.2.5",
         "libm.so.6",
         "libtbb.so.12",
         "libzstd.so.1",
@@ -553,8 +554,8 @@
         "CodeBrix WGSL/WebGPU device",
         "embree"
       ],
-      "runtimeSha256": "7805f01f342f6e2b0f3bbfb1fc9f60096461f1522d5f32bfdf21bf9e8cd7b14e",
-      "unstrippedSha256": "532208393cda5fc9aa14ff7eda9a6503b156164bac6e5f45494942cec87ddccb"
+      "runtimeSha256": "02b4fec5333a956ab3f048fe57a2192b1823c2363bb30802b327c505d7d7ac0b",
+      "unstrippedSha256": "313a263ca44631e4c4cadf47916846a74dc4e7aa6ec6f374ff68fe9de4550a8e"
     },
     "libexpat.so.1": {
       "runtime": "runtime/libexpat.so.1",
@@ -594,8 +595,8 @@
         "third_party/licenses/source-notices-jpeg.txt"
       ],
       "staticallyIncluded": [],
-      "runtimeSha256": "8f065f54edc1e3dcff85d03feb1935e66226525df961cab8d861966854a770fa",
-      "unstrippedSha256": "276ab6bd3b9053c2c3763c4f426d626bb3d92a41cc9180b4f1b98ba031ccdecd"
+      "runtimeSha256": "df355f9b395a80033d8706ec20ad67802323a954f4d7130a2dbacace41a7f626",
+      "unstrippedSha256": "470beeaa64172ec0af0a8f4716f77b5e138c9c37aacd335d7a4f4bf9a4d5aaf5"
     },
     "libpng16.so.16": {
       "runtime": "runtime/libpng16.so.16",
@@ -714,7 +715,7 @@
     "scene": "starter/diffuse-triangle",
     "filmSha256": {
       "cpu": "24ee29b6b8a55a07a02cb8f4a4930b43a7a568b9b1d14d6252216c0e086f0944",
-      "webgpu": "a698b4d5f9a6080bac1f98696980a2df300500c1ff677609942593945135b0ad"
+      "webgpu": "3f1acd1cf0b55cdb10f9c69ab335a351ac95e070709f9ac9ecbb0c2f8dea3b31"
     },
     "cpuFilmEqualsReference": "native/evidence/linux-x64-reference-20261114"
   },
@@ -725,7 +726,7 @@
     "runtime/libIex-3_1.so.30": "dcf8b79c833d8edd2216bbe69078975f78f3a8aad21cc0e387bd62a2d8b3e449",
     "runtime/libIlmThread-3_1.so.30": "cd7874173f383748fd0af621c57e5631ec3fd72229eea55a88da1697f686c333",
     "runtime/libImath-3_1.so.29": "c5593993a3803adeaa9355da7233ef8ea9bb8d3422069bcc9979b417c3eba7f3",
-    "runtime/libOpenColorIO.so.2.4": "e3444b63d49bb254954388a1bcbf043c339f88024ffce97fae9d02a9d1acccdd",
+    "runtime/libOpenColorIO.so.2.5": "9efe97c9b490dca8d0ebfac49eb63872ee2619969b678f4af0b6de7dfec76cfe",
     "runtime/libOpenEXR-3_1.so.30": "8460ef45716ef03992a328d9fa58b41c476a7754397bb4fad868fe3b943bff9d",
     "runtime/libOpenEXRCore-3_1.so.30": "440a60fab53b52115ebb05dec24c6b855506da7198ef6f5886aaf89bfc9a254b",
     "runtime/libOpenImageDenoise.so.2": "4d5ba475bddb1705aa66c4f017fdcb0569be1f56a982ed0b5bd1d0869ce6e992",
@@ -735,9 +736,9 @@
     "runtime/libOpenImageIO_Util.so.2.5": "53b7c3537977775502187a078e72e580b8b3615d9ec686c11a68bf4d63c21734",
     "runtime/libboost_filesystem.so.1.83.0": "102f02c883f9d1df40187997a8fd4a2632667bdc5421cd0c7274e1df120dde3c",
     "runtime/libboost_thread.so.1.83.0": "b4c6945f5546642a952d2b6868788fd70957b726e1976f6be0bdf09f1af2ce81",
-    "runtime/libcodebrix_cycles_host.so": "7805f01f342f6e2b0f3bbfb1fc9f60096461f1522d5f32bfdf21bf9e8cd7b14e",
+    "runtime/libcodebrix_cycles_host.so": "02b4fec5333a956ab3f048fe57a2192b1823c2363bb30802b327c505d7d7ac0b",
     "runtime/libexpat.so.1": "62c5eae630e876c870969a00298390cefdaaa3dd76ee322faebba75cb1513799",
-    "runtime/libjpeg.so.62": "8f065f54edc1e3dcff85d03feb1935e66226525df961cab8d861966854a770fa",
+    "runtime/libjpeg.so.62": "df355f9b395a80033d8706ec20ad67802323a954f4d7130a2dbacace41a7f626",
     "runtime/libpng16.so.16": "8e8b31b274bd877a564d1bae6efdbcb5010cc0a1287290a1e1ec51107e7d5f64",
     "runtime/libpugixml.so.1": "2da52075962d75321f17873fa66d40da9565136993a625e28c14d0ea1d6f8276",
     "runtime/libtbb.so.12": "b50fbf56ef49deb409aff3c1b586589bfd1719d08231b888694721c9ab95eddc",
