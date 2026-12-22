@@ -88,6 +88,7 @@ esac
 PACKAGES="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
 PACKAGE="$(cd "$PACKAGES/$WEBGPU_PACKAGE_ID/$WEBGPU_PACKAGE_VERSION" 2> /dev/null && pwd)" || {
     echo "ERROR: $PACKAGES/$WEBGPU_PACKAGE_ID/$WEBGPU_PACKAGE_VERSION is missing; run dotnet restore first." >&2; exit 1; }
+python3 "$REPO/tools/webgpu_package.py" --check > /dev/null || { echo "ERROR: a package version pin is behind the project files (named above); nothing is built with an old version." >&2; exit 1; }
 runtime_sha="$(sha256sum "$PACKAGE/runtimes/linux-x64/native/libcodebrix_wgpu.so" | cut -d' ' -f1)"
 [ "$runtime_sha" = "$WEBGPU_RUNTIME_SHA256" ] || { echo "ERROR: the WebGPU runtime in $PACKAGE is not the pinned file ($runtime_sha)." >&2; exit 1; }
 [ -x "$REPO/$ISPC_PATH" ] || { echo "ERROR: ISPC $ISPC_VERSION is missing at $ISPC_PATH (MAINTAINER-README.txt, BUILDING)." >&2; exit 1; }

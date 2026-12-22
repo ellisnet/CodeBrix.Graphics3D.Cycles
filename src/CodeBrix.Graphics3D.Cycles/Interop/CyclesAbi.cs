@@ -92,6 +92,28 @@ public static unsafe class CyclesAbi
         return (NativeStatus)Native.Create(ref config, out host);
     }
 
+    /// <summary><c>cbc_host_create_on_gpus</c> (provisional): creates a scene host on the named GPU.</summary>
+    /// <param name="backend">The backend; a GPU can be named only for the WebGPU backend.</param>
+    /// <param name="threads">The native worker thread count.</param>
+    /// <param name="flags">The host options, fixed for the host's lifetime.</param>
+    /// <param name="gpus">The GPU address (a comma-separated list; one is supported today); null or empty for the automatic choice.</param>
+    /// <param name="host">Receives the host handle (zero on failure).</param>
+    /// <returns>The native status (<see cref="NativeStatus.NotFound"/> when no GPU has the address, <see cref="NativeStatus.Unsupported"/> for more than one).</returns>
+    public static NativeStatus CreateOnGpus(Backend backend, uint threads, HostFlags flags, string gpus, out ulong host)
+    {
+        Native.HostConfig config = new() { Size = (uint)sizeof(Native.HostConfig), Abi = ExpectedAbiVersion, Backend = (uint)backend, Threads = threads, Flags = (uint)flags };
+        fixed (byte* names = Utf8OrNull(gpus)) return (NativeStatus)Native.CreateOnGpus(ref config, names, out host);
+    }
+
+    /// <summary><c>cbc_host_gpus_json</c> (provisional): the GPUs a WebGPU host can render on, as UTF-8 JSON, including the trailing NUL.</summary>
+    /// <param name="utf8">The destination; empty for a size query.</param>
+    /// <param name="required">Receives the bytes needed.</param>
+    /// <returns>The native status.</returns>
+    public static NativeStatus GpusJson(Span<byte> utf8, out ulong required)
+    {
+        fixed (byte* data = utf8) return (NativeStatus)Native.Gpus(data, (ulong)utf8.Length, out required);
+    }
+
     /// <summary><c>cbc_host_destroy</c>: removes the handle, cancels active work and waits for cleanup.</summary>
     /// <param name="host">The host handle.</param>
     /// <returns>The native status.</returns>

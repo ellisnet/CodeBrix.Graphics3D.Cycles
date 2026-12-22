@@ -99,6 +99,10 @@ constexpr char file_magic[8]={'C','B','C','P','L','C','0','1'};
 constexpr size_t hash_chars=64,header_bytes=sizeof(file_magic)+4+4+8+hash_chars;
 // The default limit on one adapter's folder (native/DEVICE.md "Pipeline cache").
 constexpr size_t default_max_bytes=size_t(1)<<30;
+// How far the size of the same cached entries may move: Mesa's RADV writes a pipeline's two entries in either order (a
+// lookup moves an entry), each padded to 8 bytes, so a loaded cache measured 4 or 8 bytes more or less with every entry the same.
+// A pipeline the driver compiled adds its key, header and code: hundreds of bytes at least. (native/DEVICE.md "Pipeline cache")
+constexpr size_t order_slack_bytes=64;
 std::string folder_name(const std::string &key){
   std::string out;
   for(char c:key)out+=(c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'?c:'_';
@@ -198,7 +202,7 @@ PipelineDiskCache::Use::Use(PipelineDiskCache &cache_owner,const std::string &co
     if(!handle){owner.load_ms+=ms_since(t0);return;}
     known_bytes=wgpuCodebrixPipelineCacheGetData(handle,nullptr,0);
     // With fallback, data from another driver version gives an empty cache.
-    if(loaded&&known_bytes<data.size()){loaded=false;owner.outdated++;}
+    if(loaded&&known_bytes+order_slack_bytes<data.size()){loaded=false;owner.outdated++;}
     if(loaded)owner.loaded_bytes+=data.size();
     owner.load_ms+=ms_since(t0);
   }catch(const std::exception &e){owner.failure=e.what();}
@@ -207,9 +211,9 @@ PipelineDiskCache::Use::~Use(){if(handle)wgpuCodebrixPipelineCacheRelease(handle
 void PipelineDiskCache::Use::compiled()try{
   if(!handle||owner.device->pipeline_cache_faults)return;
   const size_t bytes=wgpuCodebrixPipelineCacheGetData(handle,nullptr,0);
-  // Nothing new: the driver took the pipeline from what was loaded. Its file is now
-  // the most recently used, for the size limit.
-  if(bytes==known_bytes&&loaded){hit=true;owner.hits++;std::error_code ignored;fs::last_write_time(native_path(path),fs::file_time_type::clock::now(),ignored);return;}
+  // Nothing new (up to the order of the entries): the driver took the pipeline from what was
+  // loaded. Its file is now the most recently used, for the size limit.
+  if(loaded&&bytes<=known_bytes+order_slack_bytes){hit=true;owner.hits++;std::error_code ignored;fs::last_write_time(native_path(path),fs::file_time_type::clock::now(),ignored);return;}
   owner.misses++;
   // Some drivers keep nothing; then there is nothing to save.
   if(!bytes||bytes==known_bytes)return;

@@ -336,6 +336,8 @@ class Model:
             for socket in t['inputs']:
                 if socket['name'] in inherited or socket['flags'] & INTERNAL or not socket['flags'] & LINKABLE:
                     continue
+                if socket['type'] == 'boolean':
+                    continue  # Cycles has no conversion to a Boolean socket, so nothing can be linked to one.
                 inputs.append((claim(pascal(socket['uiName']) + 'Input', 'Socket'), socket))
             for socket in t['outputs']:
                 outputs.append((claim(pascal(socket['uiName']) + 'Output', 'Socket'), socket))

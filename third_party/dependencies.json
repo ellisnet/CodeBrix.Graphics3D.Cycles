@@ -598,7 +598,7 @@
     {
       "id": "webgpu",
       "name": "CodeBrix.WebGpu.Native.MitLicenseForever",
-      "version": "1.0.300.210",
+      "version": "1.0.341.200",
       "license": "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND ISC AND Zlib AND CC0-1.0",
       "source": "https://github.com/ellisnet/CodeBrix.WebGpu",
       "use": "Unchanged shipped native runtime; wgpu-native 29.0.1.1 / wgpu 29.0.3. Full embedded Rust dependency notices retained.",
@@ -611,7 +611,7 @@
       "sonames": [
         "libcodebrix_wgpu.so"
       ],
-      "packageSha256": "ddfd92f8e9ce0f4348b0b079b856158608552184d3255c26a3e35a87b73b8b7b"
+      "packageSha256": "c90c38a487bf01c6018ddf10e63cf01c80c30dfc1bf484b5199a15c3de172be7"
     },
     {
       "id": "dxc",
@@ -801,13 +801,13 @@
     },
     {
       "id": "arm-scalar-math",
-      "name": "Arm Optimized Routines scalar sine/cosine subset",
+      "name": "Arm Optimized Routines scalar sine/cosine, logarithm and exponential subset",
       "version": "v25.01",
       "license": "MIT",
       "source": "https://github.com/ARM-software/optimized-routines",
       "revision": "3752b981a6f3b89b5468476a87568a29fd9e0822",
-      "use": "Pinned source/data for the bounded WGSL native sine/cosine polynomial adapter. No linked library or unreviewed build scripts. Per-file hashes and license basis: third_party/arm-math-import.json. Also the origin of the seven sine and cosine polynomial coefficients of motion_exact_series (native/shaders/wavefront_motion.wgsl): third_party/arm-optimized-routines/math/sincosf_data.c, Copyright (c) 2018-2019, Arm Limited, MIT OR Apache-2.0 WITH LLVM-exception.",
-      "attribution": "Copyright (c) 2018-2024, Arm Limited (scalar functions/header); Copyright (c) 2018-2019, Arm Limited (polynomial data).",
+      "use": "Pinned source/data for the bounded WGSL native sine/cosine polynomial adapter. No linked library or unreviewed build scripts. Per-file hashes and license basis: third_party/arm-math-import.json. Also the origin of the seven sine and cosine polynomial coefficients of motion_exact_series (native/shaders/wavefront_motion.wgsl): third_party/arm-optimized-routines/math/sincosf_data.c, Copyright (c) 2018-2019, Arm Limited, MIT OR Apache-2.0 WITH LLVM-exception. Also the origin of the algorithms, polynomials and tables of ss_host_log and ss_host_exp (native/shaders/wavefront_subsurface.wgsl): logf.c, logf_data.c, expf.c and exp2f_data.c in third_party/arm-optimized-routines/math.",
+      "attribution": "Copyright (c) 2018-2024, Arm Limited (sine/cosine functions/header); Copyright (c) 2018-2019, Arm Limited (sine/cosine polynomial data); Copyright (c) 2017-2024, Arm Limited (logf, expf and the logf data); Copyright (c) 2017-2018, Arm Limited (the expf data).",
       "conditions": "MIT option explicitly selected from the upstream dual license. Retain the complete MIT copyright/permission grant and Arm attribution in source and substantial derived portions. CodeBrix modifications retain their Apache-2.0 notice.",
       "notices": [
         "third_party/arm-optimized-routines/LICENSE",
@@ -957,7 +957,7 @@
     "third_party/licenses/Cycles-BSD-3-Clause.txt": "78176499683c1e601241d901486dfdebcd0d511826e67905dd54881f5dc1d7e3",
     "third_party/licenses/Cycles-MIT.txt": "7a91b4754c06385f87b319313871b064d4d9e0dc1570ca94928b09fe74ed03ee",
     "third_party/licenses/Cycles-Zlib.txt": "52a1da7db7828498bb11719974c41f875e310ea241c97c8e27af7cda21887c19",
-    "native/THIRD-PARTY-NOTICES.txt": "7b5f340937492d0bd69d18986c100729e6dcf0555b815211f9793436490dc0a5",
+    "native/THIRD-PARTY-NOTICES.txt": "d4306b24061a90bbdd0df4bccab903b5b923d85efc09f7c79daaa416dd3e100d",
     "parity/THIRD-PARTY-NOTICES.txt": "aa0fa3e9913103a28882193f5b6ee8e5ccbd0262b921d9ba76c59501f7e5d8e5",
     "research/THIRD-PARTY-NOTICES.txt": "f773ade844c3e433707edc6642f82cb2c71bbc9b22704899bc9909f3614621d1",
     "third_party/Cycles-file-notices.txt": "c0c37aba1c4c04b8f3524027c446838fe5cf52ed2ee8fa23f687dca0c36b4986",
@@ -1007,7 +1007,7 @@
     "third_party/licenses/libgcc-s1-Debian-copyright.txt": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79",
     "third_party/licenses/GCC-RUNTIME-LIBRARY-EXCEPTION-3.1.txt": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74",
     "third_party/licenses/CodeBrix.WebGpu.Native-LICENSE.txt": "b3ff09aeb00af04bd34219ff672e3b8435721c4f6861b54ae0195a5f187dc33e",
-    "third_party/licenses/CodeBrix.WebGpu.Native-THIRD-PARTY-NOTICES.txt": "d720a3afba41db959910d9c453828b17f38a82b93f3b12d3c8e0d868edfa0d78",
+    "third_party/licenses/CodeBrix.WebGpu.Native-THIRD-PARTY-NOTICES.txt": "80ce31c95a436368b19f16d9beed290bd7efecd6f9c36f2d68632fc0f2195125",
     "third_party/licenses/LICENSE-WgpuNative.txt": "b14697c11fd0a05566ad88ee37f6ae3e38f43fd043820748fa75e0d26c56aa5b",
     "third_party/licenses/Gltf2-THIRD-PARTY-NOTICES.txt": "2305f3904c86c9ca5e041439ff3418d4ca27f772a91ddd7a9b1912d4815918ab",
     "third_party/licenses/CodeBrix.Imaging-THIRD-PARTY-NOTICES.txt": "2f774488dcda06ac19f018c1568d5ee51c08df4a140e378650efd6de367ac897",

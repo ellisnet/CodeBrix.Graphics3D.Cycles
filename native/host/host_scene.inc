@@ -199,6 +199,24 @@ void validate_unavailable(Host &host) {
               "Unsupported feature: curves and points with a Both displacement shader (Cycles' bump from displacement reads values it never sets there; "
               "use displacement method bump or true)",CBC_UNSUPPORTED);
     }
+  // A Set Normal node without a link into its Direction, in a graph a geometry, a light or the background uses:
+  // SetNormalNode::compile takes compiler.input_link("Direction"), SVM_STACK_INVALID without a link, and svm_node_set_normal
+  // reads three stack entries from there without a default, past the end of the stack; the pinned kernels have no defined
+  // result on any device (native/DEVICE.md 270). A node that no output reaches is not compiled and is not refused.
+  std::set<Shader *> in_use;
+  for(auto geom:host.session->scene->geometry)for(auto used:geom->get_used_shaders())in_use.insert(static_cast<Shader *>(used));
+  in_use.insert(host.session->scene->background->get_shader());
+  for(auto shader:in_use){
+    auto stored=host.graphs.find(shader);if(stored==host.graphs.end())continue;
+    std::set<ShaderNode *> reached;std::vector<ShaderNode *> open{stored->second->authoring->output()};
+    while(!open.empty()){
+      ShaderNode *node=open.back();open.pop_back();if(!node||!reached.insert(node).second)continue;
+      require(!dynamic_cast<SetNormalNode *>(node)||node->input("Direction")->link,
+              "Unsupported feature: a Set Normal node whose Direction input is not linked (Cycles reads its shader stack out of bounds there; "
+              "link the Direction input)",CBC_UNSUPPORTED);
+      for(auto input:node->inputs)if(input->link)open.push_back(input->link->parent);
+    }
+  }
   // An area light with an axis of infinities (PROVISIONAL), on every backend. AreaLight::copy_to_kernel (scene/light.cpp)
   // gives the kernels each axis as normalize_len (util/math_float3.h) of the object transform's column times the light's
   // size: the vector times one over its length. A vector with no zero component whose squared length underflows to zero

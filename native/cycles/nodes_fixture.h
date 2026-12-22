@@ -53,7 +53,10 @@ static ShaderOutput *nodes_material(ShaderGraph &g,unsigned test){
     if(test==11){n->tex_mapping.use_minmax=true;n->tex_mapping.min=make_float3(-2,-1,-3);n->tex_mapping.max=make_float3(3,2,1);}
     g.connect(pos,n->input("Vector"));g.connect(component(pos,"Z"),n->input("W"));color=n->output("Color");value=n->output("Fac");
   }
-  else if(test<24){auto n=g.create_node<WhiteNoiseTextureNode>();n->set_dimensions(test-19);g.connect(pos,n->input("Vector"));g.connect(fx,n->input("W"));color=n->output("Color");value=n->output("Value");}
+  else if(test<24){auto n=g.create_node<WhiteNoiseTextureNode>();n->set_dimensions(test-19);g.connect(pos,n->input("Vector"));
+    // 1D: W from a Math Multiply Add (math_util.h "return a * b + c;", two roundings): the hash shows a contracted sum.
+    ShaderOutput *w=fx;if(test==20){auto m=g.create_node<MathNode>();m->set_math_type(NODE_MATH_MULTIPLY_ADD);m->set_value2(.6f);m->set_value3(.2f);g.connect(fx,m->input("Value1"));w=m->output("Value");}
+    g.connect(w,n->input("W"));color=n->output("Color");value=n->output("Value");}
   else if(test<26){auto n=g.create_node<WaveTextureNode>();n->set_wave_type(test==24?NODE_WAVE_BANDS:NODE_WAVE_RINGS);n->set_bands_direction(NODE_WAVE_BANDS_DIRECTION_DIAGONAL);
     n->set_rings_direction(NODE_WAVE_RINGS_DIRECTION_SPHERICAL);n->set_profile(test==24?NODE_WAVE_PROFILE_SIN:NODE_WAVE_PROFILE_TRI);n->set_scale(1.3f);n->set_distortion(render?1.f:2.5f);n->set_detail(render?2.f:3.5f);
     n->set_detail_scale(1.4f);n->set_detail_roughness(.6f);n->set_phase(.3f);g.connect(pos,n->input("Vector"));color=n->output("Color");value=n->output("Fac");}

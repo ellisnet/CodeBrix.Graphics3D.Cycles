@@ -14,19 +14,19 @@
 > procedure and override anything below, including the historical records).**
 >
 > 1. **WebGPU binaries: ONLY from the `CodeBrix.WebGpu.Native.MitLicenseForever`
->    1.0.300.210 NuGet package.** Load the `codebrix_wgpu` binary from that
+>    1.0.341.200 NuGet package.** Load the `codebrix_wgpu` binary from that
 >    package's `runtimes/<rid>/native/` folder (restored into the NuGet cache)
 >    and from nowhere else. **Do NOT** test with WebGPU binaries from any other
 >    source (a local build, a committed payload, another package, Dawn, an
 >    upstream wgpu-native release, a system library) or from any other version
 >    of this package, earlier or later. Runs with other WebGPU binaries are not
 >    evidence and must not be recorded as results.
-> 2. **.NET SDK: ONLY version 11.0.100.** Every build, test and tool run of the
+> 2. **.NET SDK: ONLY version 11.0.10x (11.0.100 or a later patch of it).** Every build, test and tool run of the
 >    .NET libraries and tools in this repository uses the .NET 11 SDK
->    11.0.100 - **absolutely no earlier version**. Check with
->    `dotnet --version` (it must print `11.0.100`) before starting and record
+>    11.0.10x - **absolutely no earlier version**. Check with
+>    `dotnet --version` (it must print `11.0.10x`, for example `11.0.101`) before starting and record
 >    the output with the run. The projects themselves keep targeting
->    `net10.0`; only the SDK that builds, tests and runs them is 11.0.100.
+>    `net10.0`; only the SDK that builds, tests and runs them is 11.0.10x.
 > 3. **Linux x64 reference: ONLY from the Linux x64 machine.** Linux x64 and
 >    Android testing and validation are done on the dedicated Linux x64 machine
 >    only. Every comparison against Linux x64 uses the newest
@@ -179,7 +179,7 @@ the host takes the package's `libcodebrix_wgpu.so` from the NuGet cache and
 records its SHA-256.
 
 Requirements on the Pi, beyond section 2: `gcc-14`/`g++-14`, `clang` (the WGSL
-translation's AST dump), `cmake`, `make`, `time`, the .NET 11 SDK **11.0.100 only**
+translation's AST dump), `cmake`, `make`, `time`, the .NET 11 SDK **11.0.10x only**
 (no earlier version) for the managed steps, and the package
 (`dotnet restore research/GpuProbe/GpuProbe.csproj`). Since commit `80f9c5e6b` also
 ISPC 1.30.0 **for Linux aarch64** (`ispc-v1.30.0-linux.aarch64.tar.gz` from
@@ -272,10 +272,10 @@ Pins (the build scripts check them; do not change them):
 
 - Cycles revision `b3f6262640f1a2f2d10b55b6ffccbf310ce0f981` (the released v5.3.0), the filtered
   snapshot in `third_party/cycles` (`third_party/cycles-import.json`).
-- CodeBrix.WebGpu.Native.MitLicenseForever 1.0.300.210, unchanged. The Pi
+- CodeBrix.WebGpu.Native.MitLicenseForever 1.0.341.200, unchanged. The Pi
   loads its `runtimes/linux-arm64/native/libcodebrix_wgpu.so`. The build reads
   the package from the NuGet cache,
-  `~/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.300.210`.
+  `~/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.341.200`.
 - Dependency sources only from the verified snapshots in `third_party/deps`;
   nothing is fetched.
 
@@ -320,7 +320,7 @@ The maintainer installs these with apt; nothing else in this procedure uses
 - `git`
 
 No .NET SDK is needed on the Pi for the cross-built procedure (section 4, step
-P9); the native build on the device needs SDK 11.0.100, and only that version.
+P9); the native build on the device needs SDK 11.0.10x, and only that version.
 No other GPU stack is needed; the host chooses only a hardware Vulkan adapter
 and ignores `llvmpipe`.
 
@@ -407,7 +407,7 @@ rsync -a native/work/linux/linux-arm64/dependencies/install/lib \
   <pi>/native/work/linux/linux-arm64/dependencies/install/
 rsync -a native/work/linux/linux-arm64/oracle-build/codebrix_cycles_oracle \
   <pi>/native/work/linux/linux-arm64/oracle-build/
-rsync -a ~/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.300.210 \
+rsync -a ~/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.341.200 \
   <pi-home>/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/
 ```
 
@@ -416,7 +416,7 @@ SHA-256 of every binary) with `sha256sum`, and set the library path once per
 shell:
 
 ```sh
-export LD_LIBRARY_PATH=$PWD/native/work/linux/linux-arm64/host/build/lib:$PWD/native/work/linux/linux-arm64/dependencies/install/lib:$HOME/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.300.210/runtimes/linux-arm64/native
+export LD_LIBRARY_PATH=$PWD/native/work/linux/linux-arm64/host/build/lib:$PWD/native/work/linux/linux-arm64/dependencies/install/lib:$HOME/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.341.200/runtimes/linux-arm64/native
 ```
 
 ## 4. Ordered steps and budgets

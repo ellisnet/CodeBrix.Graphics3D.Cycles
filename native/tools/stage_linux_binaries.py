@@ -47,13 +47,15 @@ import argparse,hashlib,json,os,platform,re,shutil,struct,subprocess,sys,tempfil
 from pathlib import Path
 
 REPO=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(REPO/'tools'))
+import webgpu_package
 RID='linux-x64'
 BUILD=REPO/'native/work/cycles-build';INSTALL=REPO/'native/work/dependencies/install/lib'
 TARGET=REPO/'native/binaries'/RID;HOST='libcodebrix_cycles_host.so'
 # OIDN loads its CPU device by name at run time, so no NEEDED entry reaches it.
 RUNTIME_LOADED=['libOpenImageDenoise_device_cpu.so.2.5.1']
 RUNTIME_NAME='libcodebrix_wgpu.so'
-RUNTIME_PACKAGE=dict(id='CodeBrix.WebGpu.Native.MitLicenseForever',version='1.0.300.210',path=f'runtimes/{RID}/native/{RUNTIME_NAME}')
+RUNTIME_PACKAGE=dict(id=webgpu_package.ID,version=webgpu_package.VERSION,path=f'runtimes/{RID}/native/{RUNTIME_NAME}')
 SYSTEM={'libc.so.6','libm.so.6','libgcc_s.so.1','libstdc++.so.6','ld-linux-x86-64.so.2','libdl.so.2','libpthread.so.0','librt.so.1'}
 NATIVE_SOURCES=['native/host','native/cycles','native/shaders','native/oracle/runner.cpp','native/manylinux','third_party/cycles','third_party/deps','tools/dependencies']
 REFERENCE='native/evidence/linux-x64-reference-20261114'
@@ -215,7 +217,7 @@ def main():
  machine=build_record.get('buildMachine') or {}
  if machine.get('kind')!='manylinux container':
   raise RuntimeError('native/work/cycles-build was not built in the manylinux container (native/manylinux/build.sh); refusing to stage it')
- package=Path(os.environ.get('NUGET_PACKAGES') or Path.home()/'.nuget/packages')/RUNTIME_PACKAGE['id'].lower()/RUNTIME_PACKAGE['version']/RUNTIME_PACKAGE['path']
+ package=webgpu_package.package()/RUNTIME_PACKAGE['path']
  if not package.exists():raise RuntimeError(f'{package} is missing; run dotnet restore first')
  sources=closure();names=set(sources)
  runtime,unstripped=target/'runtime',target/'unstripped'

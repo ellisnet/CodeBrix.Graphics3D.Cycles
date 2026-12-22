@@ -210,7 +210,7 @@ Use: Linux x64: GCC runtime library. libgcc_s.so.1 of the target system is linke
 Attribution: Free Software Foundation and contributors
 Conditions: GCC Runtime Library Exception 3.1 (statically linked startup objects as well as the dynamic library), approved by the maintainer; ordinary eligible compilation with GCC. No GPL-only renderer implementation is admitted.
 
-CodeBrix.WebGpu.Native.MitLicenseForever 1.0.300.210
+CodeBrix.WebGpu.Native.MitLicenseForever 1.0.341.200
 Origin: https://github.com/ellisnet/CodeBrix.WebGpu
 Selected license: MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND ISC AND Zlib AND CC0-1.0
 Use: Unchanged shipped native runtime; wgpu-native 29.0.1.1 / wgpu 29.0.3. Full embedded Rust dependency notices retained.
@@ -298,11 +298,11 @@ Use: Cycles src/util/math_base.h attributes wrapf to godot-engine math_funcs.h. 
 Attribution: Copyright (c) 2014-present Godot Engine contributors; Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
 Pinned revision: 4c311cbee68c0b66ff8ebb8b0defdd9979dd2a41
 
-Arm Optimized Routines scalar sine/cosine subset v25.01
+Arm Optimized Routines scalar sine/cosine, logarithm and exponential subset v25.01
 Origin: https://github.com/ARM-software/optimized-routines
 Selected license: MIT
-Use: Pinned source/data for the bounded WGSL native sine/cosine polynomial adapter. No linked library or unreviewed build scripts. Per-file hashes and license basis: third_party/arm-math-import.json. Also the origin of the seven sine and cosine polynomial coefficients of motion_exact_series (native/shaders/wavefront_motion.wgsl): third_party/arm-optimized-routines/math/sincosf_data.c, Copyright (c) 2018-2019, Arm Limited, MIT OR Apache-2.0 WITH LLVM-exception.
-Attribution: Copyright (c) 2018-2024, Arm Limited (scalar functions/header); Copyright (c) 2018-2019, Arm Limited (polynomial data).
+Use: Pinned source/data for the bounded WGSL native sine/cosine polynomial adapter. No linked library or unreviewed build scripts. Per-file hashes and license basis: third_party/arm-math-import.json. Also the origin of the seven sine and cosine polynomial coefficients of motion_exact_series (native/shaders/wavefront_motion.wgsl): third_party/arm-optimized-routines/math/sincosf_data.c, Copyright (c) 2018-2019, Arm Limited, MIT OR Apache-2.0 WITH LLVM-exception. Also the origin of the algorithms, polynomials and tables of ss_host_log and ss_host_exp (native/shaders/wavefront_subsurface.wgsl): logf.c, logf_data.c, expf.c and exp2f_data.c in third_party/arm-optimized-routines/math.
+Attribution: Copyright (c) 2018-2024, Arm Limited (sine/cosine functions/header); Copyright (c) 2018-2019, Arm Limited (sine/cosine polynomial data); Copyright (c) 2017-2024, Arm Limited (logf, expf and the logf data); Copyright (c) 2017-2018, Arm Limited (the expf data).
 Pinned revision: 3752b981a6f3b89b5468476a87568a29fd9e0822
 Conditions: MIT option explicitly selected from the upstream dual license. Retain the complete MIT copyright/permission grant and Arm attribution in source and substantial derived portions. CodeBrix modifications retain their Apache-2.0 notice.
 

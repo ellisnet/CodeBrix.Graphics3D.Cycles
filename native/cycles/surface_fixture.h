@@ -20,6 +20,8 @@
 #ifdef CBC_NODES_FIXTURE
 #include "nodes_fixture.h"
 static constexpr unsigned GRAPH_COUNT=NODES_GRAPH_COUNT;
+#elif defined(CBC_GLASS_FIXTURE)
+static constexpr unsigned GRAPH_COUNT=GLASS_GRAPH_COUNT;
 #else
 static constexpr unsigned GRAPH_COUNT=20;
 #endif

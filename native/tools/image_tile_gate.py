@@ -15,6 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT/'work'
+sys.path.insert(0, str(ROOT.parent/'tools'))
+import webgpu_package
 OUT = WORK/'image-tiles'
 PROGRAM = WORK/'cycles-build/bin/codebrix_cycles_image_tile_gate'
 
@@ -27,6 +29,7 @@ def main():
         subprocess.run([sys.executable, str(ROOT/'tools/build_cycles.py'), '--target', 'codebrix_cycles_image_tile_gate'], check=True)
     if not PROGRAM.is_file():
         raise SystemExit('Missing program: '+str(PROGRAM)+' (run without --skip-build)')
+    webgpu_package.require_current_build(WORK/'cycles-build')
     OUT.mkdir(parents=True, exist_ok=True)
     with (OUT/'run.stdout.txt').open('w') as stdout, (OUT/'run.stderr.txt').open('w') as stderr:
         result = subprocess.run([str(PROGRAM), str(OUT/'run')], stdout=stdout, stderr=stderr, timeout=1800)

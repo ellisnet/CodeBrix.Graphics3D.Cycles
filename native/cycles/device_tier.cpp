@@ -101,6 +101,9 @@ const std::vector<KnownAdapter> &known_adapters(){
      "B3 2026-10-19: every specialized and all-handler stage compiles"},
     {"Linux Intel UHD ADL-S (Mesa 25.0.7)","Intel(R) UHD Graphics (ADL-S GT1)","Mesa 25.0.7","full",0,
      "Phase C1 2026-10-19 Linux validation"},
+    // The second Linux x64 reference device (AMD's first GCN generation; also gpu_lock.h).
+    {"Linux AMD FirePro D500 (Mesa 25.0.7)","RADV TAHITI","Mesa 25.0.7","full",0,
+     "oracle corpus 2026-12-21: every scene renders in the full tier"},
 #if defined(__APPLE__)
     // Apple builds only: there the WGSL device always runs on Metal (osx-x64), and Metal
     // names AMD GPUs "AMD Radeon ..." (built-in and eGPU alike). Not supported, may work

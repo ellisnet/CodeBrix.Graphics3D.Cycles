@@ -21,6 +21,7 @@
 #endif
 #include <windows.h>
 #include <io.h>
+#include <dxgi.h>
 #include <filesystem>
 #else
 #include <unistd.h>
@@ -83,7 +84,111 @@ void Device::pop_scope(){
   };
   wgpuDevicePopErrorScope(device,cb);wait(p,false);
 }
-Device::Device(bool request_pipeline_cache){
+// What the platform says about the GPU behind an opened device: its address and connected displays.
+namespace {
+// The few Vulkan 1.1 declarations this needs; the build uses no Vulkan headers.
+namespace vk {
+struct ExtensionProperties {char name[256];uint32_t version;};
+struct PciBusInfo {int32_t type=1000212000;void *next=nullptr;uint32_t domain=0,bus=0,device=0,function=0;};
+// VkPhysicalDeviceProperties2: the properties themselves are not read, only given room (824 bytes in Vulkan 1.x).
+struct Properties2 {int32_t type=1000059001;void *next=nullptr;alignas(8) unsigned char properties[4096]={};};
+using GetInstanceProcAddr=void *(*)(void *instance,const char *name);
+using EnumerateExtensions=int32_t (*)(void *physical_device,const char *layer,uint32_t *count,ExtensionProperties *properties);
+using GetProperties2=void (*)(void *physical_device,Properties2 *properties);
+}
+std::string pci_address(uint32_t domain,uint32_t bus,uint32_t device,uint32_t function){
+  char text[48];std::snprintf(text,sizeof(text),"%04x:%02x:%02x.%x",domain,bus,device,function);return text;
+}
+std::string vulkan_address(WGPUDevice device){
+  WGPUCodebrixVulkanDeviceInfo info{};
+  if(wgpuCodebrixDeviceGetVulkanInfo(device,&info)!=WGPUStatus_Success||!info.getInstanceProcAddr||!info.physicalDevice)return {};
+  const auto get=reinterpret_cast<vk::GetInstanceProcAddr>(info.getInstanceProcAddr);
+  const auto extensions=reinterpret_cast<vk::EnumerateExtensions>(get(info.instance,"vkEnumerateDeviceExtensionProperties"));
+  auto properties=reinterpret_cast<vk::GetProperties2>(get(info.instance,"vkGetPhysicalDeviceProperties2"));
+  if(!properties)properties=reinterpret_cast<vk::GetProperties2>(get(info.instance,"vkGetPhysicalDeviceProperties2KHR"));
+  if(!extensions||!properties)return {};
+  uint32_t count=0;if(extensions(info.physicalDevice,nullptr,&count,nullptr)<0||!count)return {};
+  std::vector<vk::ExtensionProperties> names(count);if(extensions(info.physicalDevice,nullptr,&count,names.data())<0)return {};
+  names.resize(std::min<size_t>(count,names.size()));
+  // A GPU that is not a PCI device (a phone, a Raspberry Pi) does not offer the extension.
+  if(std::none_of(names.begin(),names.end(),[](const vk::ExtensionProperties &e){return std::strcmp(e.name,"VK_EXT_pci_bus_info")==0;}))return {};
+  vk::PciBusInfo pci;vk::Properties2 all;all.next=&pci;properties(info.physicalDevice,&all);
+  return pci_address(pci.domain,pci.bus,pci.device,pci.function);
+}
+#ifdef _WIN32
+// The GPUs DXGI knows: LUID, PCI address (through the display kernel interface) and the monitors on each.
+// Everything is looked up at run time, so the host gains no import.
+struct WindowsGpu {LUID luid{};std::string address;std::vector<std::string> displays;};
+std::string windows_address(const LUID &luid){
+  struct OpenAdapter {LUID luid;UINT adapter;} open{luid,0};
+  struct QueryInfo {UINT adapter;UINT type;void *data;UINT size;} query{};
+  struct Address {UINT bus,device,function;} address{};
+  struct CloseAdapter {UINT adapter;} close{};
+  const HMODULE gdi=GetModuleHandleW(L"gdi32.dll")?GetModuleHandleW(L"gdi32.dll"):LoadLibraryExW(L"gdi32.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+  if(!gdi)return {};
+  const auto open_adapter=reinterpret_cast<LONG (WINAPI*)(OpenAdapter*)>(GetProcAddress(gdi,"D3DKMTOpenAdapterFromLuid"));
+  const auto query_adapter=reinterpret_cast<LONG (WINAPI*)(QueryInfo*)>(GetProcAddress(gdi,"D3DKMTQueryAdapterInfo"));
+  const auto close_adapter=reinterpret_cast<LONG (WINAPI*)(CloseAdapter*)>(GetProcAddress(gdi,"D3DKMTCloseAdapter"));
+  if(!open_adapter||!query_adapter||!close_adapter||open_adapter(&open)<0)return {};
+  query.adapter=open.adapter;query.type=6;/* KMTQAITYPE_ADAPTERADDRESS */query.data=&address;query.size=sizeof(address);
+  const bool ok=query_adapter(&query)>=0;close.adapter=open.adapter;close_adapter(&close);
+  return ok?pci_address(0,address.bus,address.device,address.function):std::string();
+}
+std::vector<WindowsGpu> windows_gpus(){
+  std::vector<WindowsGpu> found;
+  const HMODULE dxgi=LoadLibraryExW(L"dxgi.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);if(!dxgi)return found;
+  const auto create=reinterpret_cast<HRESULT (WINAPI*)(REFIID,void**)>(GetProcAddress(dxgi,"CreateDXGIFactory1"));
+  IDXGIFactory1 *factory=nullptr;
+  if(!create||FAILED(create(__uuidof(IDXGIFactory1),reinterpret_cast<void**>(&factory))))return found;
+  IDXGIAdapter1 *adapter=nullptr;
+  for(UINT i=0;factory->EnumAdapters1(i,&adapter)==S_OK;i++){
+    DXGI_ADAPTER_DESC1 desc{};
+    if(SUCCEEDED(adapter->GetDesc1(&desc))){
+      WindowsGpu gpu;gpu.luid=desc.AdapterLuid;gpu.address=windows_address(desc.AdapterLuid);IDXGIOutput *output=nullptr;
+      for(UINT o=0;adapter->EnumOutputs(o,&output)==S_OK;o++){
+        DXGI_OUTPUT_DESC monitor{};
+        if(SUCCEEDED(output->GetDesc(&monitor))&&monitor.AttachedToDesktop)gpu.displays.push_back(utf8(std::filesystem::path(monitor.DeviceName)));
+        output->Release();
+      }
+      found.push_back(std::move(gpu));
+    }
+    adapter->Release();
+  }
+  factory->Release();return found;
+}
+#endif
+void identify(WGPUDevice device,WGPUBackendType backend,GpuFacts &facts){
+#ifdef __APPLE__
+  // Metal: the registry id names the GPU, and a "headless" GPU is one without a display attached.
+  (void)backend;
+  void *metal=wgpuDeviceGetNativeMetalDevice(device);
+  const auto selector=reinterpret_cast<void *(*)(const char*)>(dlsym(RTLD_DEFAULT,"sel_registerName"));void *send=dlsym(RTLD_DEFAULT,"objc_msgSend");
+  if(!metal||!selector||!send)return;
+  char text[40];std::snprintf(text,sizeof(text),"registry:%016llx",
+    static_cast<unsigned long long>(reinterpret_cast<uint64_t (*)(void*,void*)>(send)(metal,selector("registryID"))));
+  facts.address=text;facts.displays_known=true;
+  if(!reinterpret_cast<signed char (*)(void*,void*)>(send)(metal,selector("isHeadless")))facts.displays={"display"};
+#elif defined(_WIN32)
+  const std::vector<WindowsGpu> gpus=windows_gpus();const WindowsGpu *match=nullptr;
+  if(backend==WGPUBackendType_D3D12){
+    WGPUCodebrixD3d12DeviceInfo info{};DXGI_ADAPTER_DESC desc{};
+    if(wgpuCodebrixDeviceGetD3d12Info(device,&info)!=WGPUStatus_Success||!info.adapter||
+       FAILED(static_cast<IDXGIAdapter*>(info.adapter)->GetDesc(&desc)))return;
+    for(auto &g:gpus)if(g.luid.LowPart==desc.AdapterLuid.LowPart&&g.luid.HighPart==desc.AdapterLuid.HighPart)match=&g;
+    facts.address=match?match->address:windows_address(desc.AdapterLuid);
+  }else{
+    facts.address=vulkan_address(device);
+    for(auto &g:gpus)if(!g.address.empty()&&g.address==facts.address)match=&g;
+  }
+  if(match){facts.displays_known=true;facts.displays=match->displays;}
+#else
+  (void)backend;facts.address=vulkan_address(device);
+  facts.displays_known=read_linux_displays("/sys/class/drm",facts.address,facts.displays);
+  if(!facts.displays_known)facts.displays.clear();
+#endif
+}
+}
+void Device::enumerate(){
   if(wgpuCodebrixGetApiVersion()!=WGPU_CODEBRIX_API_VERSION)throw Error(CBC_BACKEND_GPU_ERROR,"WebGPU ABI mismatch");
 #ifdef _WIN32
   // The address of an imported function is its import thunk in this module, so
@@ -173,26 +278,16 @@ Device::Device(bool request_pipeline_cache){
 #endif
   WGPUInstanceDescriptor desc{};desc.nextInChain=&extra.chain;instance=Handle<WGPUInstance,wgpuInstanceRelease>(wgpuCreateInstance(&desc));
   if(!instance.value)throw Error(CBC_BACKEND_GPU_ERROR,"Cannot create "+backend_name+" WebGPU instance");
-  std::vector<WGPUAdapter> candidates(wgpuInstanceEnumerateAdapters(instance,nullptr,nullptr));
-  wgpuInstanceEnumerateAdapters(instance,nullptr,candidates.data());
-  // Adapter choice. By default the first hardware (integrated or discrete)
-  // adapter (on Apple, an Intel one first if there is one). Diagnostic CODEBRIX_CYCLES_WEBGPU_ADAPTER: "hardware" (the default
-  // rule), "software" (a CPU adapter: WARP on Direct3D 12, llvmpipe on Vulkan,
-  // a full-kernel reference on the same machine) or a case-insensitive substring
-  // of the adapter's device name or description.
-  std::string choice="hardware";if(const char *want=diagnostic_env("CODEBRIX_CYCLES_WEBGPU_ADAPTER"))choice=lower(want);
-  // Apple (osx-x64), default rule only: an Intel adapter is preferred to any other hardware
-  // adapter, whatever the enumeration order. Intel MacBook Pros with Intel + AMD graphics then
-  // render on the supported, validated GPU; AMD GPUs are not supported, may work (they get the
-  // conservative tier as a precaution; docs/TESTING-MACOS-X64.md). Metal reports no vendor
-  // ID, so the device name decides.
-#ifdef __APPLE__
-  const bool prefer_intel=choice=="hardware";
-#else
-  const bool prefer_intel=false;
-#endif
-  for(auto a:candidates){WGPUAdapterInfo info{};
-    if(wgpuAdapterGetInfo(a,&info)!=WGPUStatus_Success){wgpuAdapterRelease(a);continue;}
+  std::vector<WGPUAdapter> enumerated(wgpuInstanceEnumerateAdapters(instance,nullptr,nullptr));
+  wgpuInstanceEnumerateAdapters(instance,nullptr,enumerated.data());
+  std::vector<Handle<WGPUAdapter,wgpuAdapterRelease>> owned;for(auto a:enumerated)owned.emplace_back(a);
+  // The adapters a render may use. By default every hardware (integrated or discrete) adapter; the constructor
+  // chooses among them. Diagnostic CODEBRIX_CYCLES_WEBGPU_ADAPTER: "hardware" (the default), "software" (a CPU
+  // adapter: WARP on Direct3D 12, llvmpipe on Vulkan, a full-kernel reference on the same machine) or a
+  // case-insensitive substring of the adapter's device name or description.
+  std::string choice="hardware";if(const char *want=diagnostic_env("CODEBRIX_CYCLES_WEBGPU_ADAPTER")){choice=lower(want);diagnostic_choice=true;}
+  for(auto &a:owned){WGPUAdapterInfo info{};
+    if(wgpuAdapterGetInfo(a,&info)!=WGPUStatus_Success)continue;
     const std::string device_text=text(info.device),description_text=text(info.description);
     adapters_seen.push_back("{\"device\":\""+json_escape(device_text)+"\",\"description\":\""+json_escape(description_text)+"\",\"adapterType\":"+
       std::to_string(uint32_t(info.adapterType))+",\"backendType\":"+std::to_string(uint32_t(info.backendType))+",\"vendorId\":"+std::to_string(info.vendorID)+'}');
@@ -200,22 +295,90 @@ Device::Device(bool request_pipeline_cache){
     const bool wanted=choice=="hardware"?hardware&&device_text.find("llvmpipe")==std::string::npos:
                       choice=="software"?info.adapterType==WGPUAdapterType_CPU:
                       lower(device_text).find(choice)!=std::string::npos||lower(description_text).find(choice)!=std::string::npos;
-    if(adapter.value&&wanted&&prefer_intel&&adapter_device.find("Intel")==std::string::npos&&device_text.find("Intel")!=std::string::npos){
-      wgpuAdapterRelease(adapter.value);adapter.value=nullptr;layered_on.clear();}
-    if(!adapter.value&&wanted){adapter.value=a;adapter_name=device_text+" / "+description_text;
-      adapter_vendor=text(info.vendor);adapter_architecture=text(info.architecture);adapter_device=device_text;adapter_description=description_text;
-      adapter_vendor_id=info.vendorID;adapter_device_id=info.deviceID;adapter_type=uint32_t(info.adapterType);adapter_backend=uint32_t(info.backendType);
+    if(wanted){Candidate c;c.adapter=std::move(a);c.vendor=text(info.vendor);c.architecture=text(info.architecture);c.description=description_text;
+      c.vendor_id=info.vendorID;c.device_id=info.deviceID;c.type=uint32_t(info.adapterType);c.backend=uint32_t(info.backendType);
+      c.facts.name=device_text;c.facts.discrete=info.adapterType==WGPUAdapterType_DiscreteGPU;
       // Mesa's Dozen names its devices "Microsoft Direct3D12 (<GPU>)": Vulkan
       // layered on D3D12, never native Vulkan evidence.
-      if(info.backendType==WGPUBackendType_Vulkan&&device_text.rfind("Microsoft Direct3D12",0)==0)layered_on="Direct3D 12 (Mesa Dozen)";}
-    else wgpuAdapterRelease(a);
+      if(info.backendType==WGPUBackendType_Vulkan&&device_text.rfind("Microsoft Direct3D12",0)==0)c.layered="Direct3D 12 (Mesa Dozen)";
+      candidates.push_back(std::move(c));}
     wgpuAdapterInfoFreeMembers(info);
   }
-  if(!adapter.value){
+  if(candidates.empty()){
     if(choice=="hardware")throw Error(CBC_BACKEND_GPU_ERROR,"No hardware "+backend_name+" adapter");
     std::string seen;for(auto &s:adapters_seen)seen+=(seen.empty()?"":", ")+s;
     throw Error(CBC_BACKEND_GPU_ERROR,"No "+backend_name+" adapter matches CODEBRIX_CYCLES_WEBGPU_ADAPTER="+choice+" (adapters: "+(seen.empty()?"none":seen)+")");
   }
+}
+Handle<WGPUDevice,wgpuDeviceRelease> Device::open(WGPUAdapter from,const WGPUDeviceDescriptor &descriptor){
+  auto p=std::make_shared<Completion>();WGPURequestDeviceCallbackInfo cb{};
+  cb.mode=WGPUCallbackMode_AllowProcessEvents;cb.userdata1=new Pending(p);
+  cb.callback=[](WGPURequestDeviceStatus status,WGPUDevice device,WGPUStringView msg,void *data,void*){
+    auto p=take(data);p->requested_device=device;
+    if(status!=WGPURequestDeviceStatus_Success)p->error="Request device: "+text(msg);
+    p->done.store(true,std::memory_order_release);
+  };
+  wgpuAdapterRequestDevice(from,&descriptor,cb);wait(p,false);
+  Handle<WGPUDevice,wgpuDeviceRelease> opened(std::exchange(p->requested_device,nullptr));
+  if(!opened.value)throw Error(CBC_BACKEND_GPU_ERROR,"No WebGPU device");
+  return opened;
+}
+void Device::identify_candidates(){
+  for(auto &c:candidates){
+    // A GPU that cannot be opened stays in the list without an address: it is chosen only when nothing else is there.
+    try{const auto opened=open(c.adapter,WGPUDeviceDescriptor{});identify(opened,static_cast<WGPUBackendType>(c.backend),c.facts);}
+    catch(const Error &){check();}
+  }
+}
+Device::Device(ListOnly){enumerate();identify_candidates();}
+std::string Device::list_gpus_json(){
+  Device all{ListOnly{}};std::vector<GpuFacts> facts;for(auto &c:all.candidates)facts.push_back(c.facts);
+  const size_t automatic=all.diagnostic_choice?0:choose_gpu(facts).index;
+  std::string out="[";
+  for(size_t i=0;i<facts.size();i++){const auto &c=all.candidates[i];const GpuFacts &g=facts[i];
+    out+=std::string(i?",":"")+"{\"address\":"+(g.address.empty()?"null":"\""+json_escape(g.address)+"\"")+",\"name\":\""+json_escape(g.name)+
+      "\",\"driver\":\""+json_escape(c.description)+"\",\"kind\":\""+(g.discrete?"discrete":c.type==WGPUAdapterType_IntegratedGPU?"integrated":"other")+
+      "\",\"vendorId\":"+std::to_string(c.vendor_id)+",\"deviceId\":"+std::to_string(c.device_id)+
+      ",\"drivesDisplay\":"+(g.displays_known?g.displays.empty()?"false":"true":"null")+",\"displays\":[";
+    for(size_t d=0;d<g.displays.size();d++)out+=std::string(d?",":"")+"\""+json_escape(g.displays[d])+"\"";
+    out+=std::string("],\"automatic\":")+(i==automatic?"true":"false")+"}";}
+  return out+"]";
+}
+Device::Device(bool request_pipeline_cache,const std::string &requested){
+  enumerate();
+  // The GPU: the caller's, else CODEBRIX_CYCLES_GPU, else the rule (gpu_selection.h).
+  std::string wanted=normalize_gpu_address(requested);bool from_environment=false;
+  try{
+    if(wanted.empty())if(const char *named=std::getenv("CODEBRIX_CYCLES_GPU")){
+      const auto list=parse_gpu_list(named);
+      if(list.size()>1)throw std::invalid_argument("one render uses one GPU, and it names "+std::to_string(list.size()));
+      if(!list.empty()){wanted=list[0];from_environment=true;}
+    }
+#ifdef __APPLE__
+    // Automatic choice only: an Intel adapter is preferred to any other hardware adapter. Intel MacBook Pros with
+    // Intel + AMD graphics then render on the supported, validated GPU; AMD GPUs are not supported, may work (they
+    // get the conservative tier as a precaution; docs/TESTING-MACOS-X64.md). Metal reports no vendor ID, so the
+    // device name decides.
+    if(wanted.empty()&&!diagnostic_choice){
+      const auto intel=[](const Candidate &c){return c.facts.name.find("Intel")!=std::string::npos;};
+      if(std::any_of(candidates.begin(),candidates.end(),intel))
+        candidates.erase(std::remove_if(candidates.begin(),candidates.end(),[&](const Candidate &c){return !intel(c);}),candidates.end());
+    }
+#endif
+    // With one GPU there is nothing to choose, so nothing is opened to find out which it is; its address is read
+    // from the device below.
+    const bool one_gpu=candidates.size()==1;
+    if(!one_gpu)identify_candidates();
+    std::vector<GpuFacts> facts;for(auto &c:candidates)facts.push_back(c.facts);
+    const GpuChoice chosen=one_gpu?GpuChoice{0,"the only GPU"}:
+      diagnostic_choice&&wanted.empty()&&std::none_of(candidates.begin(),candidates.end(),[](const Candidate &c){return c.type!=WGPUAdapterType_CPU;})?
+      GpuChoice{0,"a diagnostic"}:choose_gpu(facts,wanted);
+    Candidate &c=candidates[chosen.index];gpu_reason=chosen.reason;gpu=c.facts;
+    adapter=std::move(c.adapter);adapter_name=c.facts.name+" / "+c.description;layered_on=c.layered;
+    adapter_vendor=c.vendor;adapter_architecture=c.architecture;adapter_device=c.facts.name;adapter_description=c.description;
+    adapter_vendor_id=c.vendor_id;adapter_device_id=c.device_id;adapter_type=c.type;adapter_backend=c.backend;
+  }catch(const std::invalid_argument &e){throw Error(CBC_BACKEND_INVALID,(from_environment||wanted.empty()?"CODEBRIX_CYCLES_GPU: ":"")+std::string(e.what()));}
+  candidates.clear();
   WGPUDeviceDescriptor dd{};
   // Persistent pipeline cache: asked for only when one will be used, so a device
   // without a cache is created exactly as it always was.
@@ -251,16 +414,13 @@ Device::Device(bool request_pipeline_cache){
   dd.deviceLostCallbackInfo.userdata1=this;dd.deviceLostCallbackInfo.mode=WGPUCallbackMode_AllowProcessEvents;
   dd.deviceLostCallbackInfo.callback=[](WGPUDevice const*,WGPUDeviceLostReason reason,WGPUStringView msg,void *data,void*){
     if(reason!=WGPUDeviceLostReason_Destroyed)static_cast<Device*>(data)->set_error("Device lost: "+text(msg));};
-  auto p=std::make_shared<Completion>();WGPURequestDeviceCallbackInfo cb{};
-  cb.mode=WGPUCallbackMode_AllowProcessEvents;cb.userdata1=new Pending(p);
-  cb.callback=[](WGPURequestDeviceStatus status,WGPUDevice device,WGPUStringView msg,void *data,void*){
-    auto p=take(data);p->requested_device=device;
-    if(status!=WGPURequestDeviceStatus_Success)p->error="Request device: "+text(msg);
-    p->done.store(true,std::memory_order_release);
-  };
-  wgpuAdapterRequestDevice(adapter,&dd,cb);wait(p,false);
-  device.value=std::exchange(p->requested_device,nullptr);
-  if(!device.value)throw Error(CBC_BACKEND_GPU_ERROR,"No WebGPU device");
+  device=open(adapter,dd);
+  if(gpu.address.empty())identify(device,static_cast<WGPUBackendType>(adapter_backend),gpu);
+  // The only GPU was not looked up before it was opened: a name must still be its own.
+  if(!wanted.empty()){
+    if(gpu.address!=wanted)throw Error(CBC_BACKEND_INVALID,std::string(from_environment?"CODEBRIX_CYCLES_GPU: ":"")+"No GPU has the address "+wanted+" (GPUs: "+gpu_label(gpu)+")");
+    gpu_reason=from_environment?"requested by CODEBRIX_CYCLES_GPU":"requested";
+  }
   queue.value=wgpuDeviceGetQueue(device);
   if(wgpuDeviceGetLimits(device,&limits)!=WGPUStatus_Success)throw Error(CBC_BACKEND_GPU_ERROR,"Cannot query device limits");
   if(limits.maxStorageBuffersPerShaderStage<7)throw Error(CBC_BACKEND_UNSUPPORTED,"Seven storage bindings required");

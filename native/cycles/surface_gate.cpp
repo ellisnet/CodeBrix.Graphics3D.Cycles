@@ -134,7 +134,7 @@ static RejectionMetrics rejections(const DeviceInfo &info){
       // Preserve every path and its original positive-case initialization. Global
       // zero capacity is outside native Scene output and makes CPU sampling unsafe.
       ids=initialize_paths(scene,states);result.zero_capacity_paths=ids.size();
-      require(ids.size()==1020,"Zero-capacity rejection lost fixture paths");
+      require(ids.size()==3*17*GRAPH_COUNT,"Zero-capacity rejection lost fixture paths");
     }else{
       states_for(scene,states);auto first=states[0];std::fill(states.begin(),states.end(),IntegratorStateCPU{});states[0]=first;
       states[0].path.continuation_probability=1;states[0].path.throughput=make_float3(.5,.6,.7);states[0].path.min_ray_pdf=FLT_MAX;

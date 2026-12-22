@@ -20,19 +20,19 @@ Copyright (c) 2026 Jeremy Ellis and contributors
 > procedure and override anything below, including the historical records).**
 >
 > 1. **WebGPU binaries: ONLY from the `CodeBrix.WebGpu.Native.MitLicenseForever`
->    1.0.300.210 NuGet package.** Load the `codebrix_wgpu` binary from that
+>    1.0.341.200 NuGet package.** Load the `codebrix_wgpu` binary from that
 >    package's `runtimes/<rid>/native/` folder (restored into the NuGet cache)
 >    and from nowhere else. **Do NOT** test with WebGPU binaries from any other
 >    source (a local build, a committed payload, another package, Dawn, an
 >    upstream wgpu-native release, a system library) or from any other version
 >    of this package, earlier or later. Runs with other WebGPU binaries are not
 >    evidence and must not be recorded as results.
-> 2. **.NET SDK: ONLY version 11.0.100.** Every build, test and tool run of the
+> 2. **.NET SDK: ONLY version 11.0.10x (11.0.100 or a later patch of it).** Every build, test and tool run of the
 >    .NET libraries and tools in this repository uses the .NET 11 SDK
->    11.0.100 - **absolutely no earlier version**. Check with
->    `dotnet --version` (it must print `11.0.100`) before starting and record
+>    11.0.10x - **absolutely no earlier version**. Check with
+>    `dotnet --version` (it must print `11.0.10x`, for example `11.0.101`) before starting and record
 >    the output with the run. The projects themselves keep targeting
->    `net10.0`; only the SDK that builds, tests and runs them is 11.0.100.
+>    `net10.0`; only the SDK that builds, tests and runs them is 11.0.10x.
 > 3. **Linux x64 reference: ONLY from the Linux x64 machine.** Linux x64 and
 >    Android testing and validation are done on the dedicated Linux x64 machine
 >    only. Every comparison against Linux x64 uses the newest
@@ -78,11 +78,11 @@ default, Vulkan on request. A run establishes:
 | Build machine | x64 Windows 10 or 11 with a Direct3D 12 GPU (and a Vulkan driver for the Vulkan steps). |
 | Test device (win-arm64) | ARM64 Windows 11 with a Direct3D 12 GPU. Nothing is built there. |
 | Cycles | `b3f6262640f1a2f2d10b55b6ffccbf310ce0f981` (the released v5.3.0), the filtered snapshot in `third_party/cycles` |
-| WebGPU runtime | `CodeBrix.WebGpu.Native.MitLicenseForever` 1.0.300.210; package SHA-256 `ddfd92f8e9ce0f4348b0b079b856158608552184d3255c26a3e35a87b73b8b7b`; `runtimes/win-x64/native/codebrix_wgpu.dll` SHA-256 `88be16eb071943d97bc679a87811f738c5bc0d447f05ee30af2aa8bfeebbc7ce` |
+| WebGPU runtime | `CodeBrix.WebGpu.Native.MitLicenseForever` 1.0.341.200; package SHA-256 `c90c38a487bf01c6018ddf10e63cf01c80c30dfc1bf484b5199a15c3de172be7`; `runtimes/win-x64/native/codebrix_wgpu.dll` SHA-256 `88be16eb071943d97bc679a87811f738c5bc0d447f05ee30af2aa8bfeebbc7ce` |
 | DXC | `dxcompiler.dll` 1.9.2609.5 in `native/binaries/<rid>/runtime/` (`third_party/dxc-import.json`; `tools/windows_dxc.py` pins the hashes) |
 | Visual Studio | 2022 or later with "Desktop development with C++" and "C++ Clang tools for Windows" (clang-cl, lld-link), the Windows SDK, and its bundled CMake and Ninja. Versions are recorded by the recipes. |
 | Python | 3.12 or newer, run as `python -I -X utf8` (UTF-8 mode; `-I` ignores `PYTHONUTF8`). |
-| .NET | .NET 11 SDK **11.0.100 only** (no earlier version) for the machine's architecture; `dotnet --version` must print `11.0.100`. |
+| .NET | .NET 11 SDK **11.0.10x only** (no earlier version) for the machine's architecture; `dotnet --version` must print `11.0.10x`. |
 | Git | `core.autocrlf` may stay `true`: the root `.gitattributes` keeps every file's committed bytes (LF, and the CRLF files of the pinned snapshots). |
 
 Antivirus scanning of a fresh clone can make the first full read of
@@ -251,7 +251,7 @@ native/binaries/win-x64` passed (28 films, 0 failures, maximum GPU error
 The device run, its results and its findings are in
 [TESTING-WINDOWS-ARM64.md](TESTING-WINDOWS-ARM64.md). On the ARM64 device, from
 a clone of the commit that carries the staged payload (nothing is built there;
-.NET 11 SDK 11.0.100 (only) for ARM64 and Python are needed):
+.NET 11 SDK 11.0.10x (only) for ARM64 and Python are needed):
 
 ```
 dotnet restore research/GpuProbe/GpuProbe.csproj

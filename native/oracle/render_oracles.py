@@ -263,6 +263,9 @@ def main():
   if not a.output:p.error('--output is required')
   a.runner,a.host_library=payload_run_folder(a.payload.resolve(),a.output.resolve())
  if not (a.output and a.runner and a.host_library):p.error('--output, --runner and --host-library are required')
+ # A build tree of this repository made with another WebGPU package version is refused (bin/ and lib/ below the tree).
+ sys.path.insert(0,str(REPO/'tools'));import webgpu_package
+ for built in {a.runner.resolve().parent.parent,a.host_library.resolve().parent.parent}:webgpu_package.require_current_build(built)
  return run(a)
 
 

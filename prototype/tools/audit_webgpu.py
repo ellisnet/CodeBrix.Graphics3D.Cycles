@@ -15,7 +15,9 @@ REPO=Path.home()/'GitHome/CodeBrix.WebGpu'
 def sha(data): return hashlib.sha256(data).hexdigest()
 def audit(allow_rust_documentation_change=False, compare_repository=False):
     package=PACKAGE/(PACKAGE.parent.name+'.'+PACKAGE.name+'.nupkg')
-    expected='ddfd92f8e9ce0f4348b0b079b856158608552184d3255c26a3e35a87b73b8b7b'
+    # The archive hash the licence records review for this version (third_party/dependencies.json).
+    records=json.loads((ROOT.parent/'third_party/dependencies.json').read_text())['components']
+    expected=next(c['packageSha256'] for c in records if c.get('id')=='webgpu')
     if sha(package.read_bytes()) != expected:
         raise RuntimeError('WebGPU archive differs from the reviewed shipped package')
     with zipfile.ZipFile(package) as archive:

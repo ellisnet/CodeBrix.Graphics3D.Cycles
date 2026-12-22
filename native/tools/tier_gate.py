@@ -206,7 +206,7 @@ def main():
             env = {'CODEBRIX_CYCLES_TEST_ADAPTER': adapter} if adapter else {}
             row, *_ = run(name, mode='create', env=env)
             assert (row['tier'], row['reason'], row['budgetMs'], row['budgetSource']) == (tier, reason, budget, source), row
-        assert 'Linux Intel UHD ADL-S' in results['table-real-linux-adapter']['detail']
+        assert any(name in results['table-real-linux-adapter']['detail'] for name in ('Linux Intel UHD ADL-S', 'Linux AMD FirePro D500'))
         # Adreno 640 renders at full fidelity by table with its own 20 s budget; the
         # record then decides, and a full-tier crash breadcrumb overrides the table.
         c = records/'c'

@@ -29,6 +29,11 @@ internal static class NativeHostLibrary
         {
             if (!registered)
             {
+                // A failure, never a skip: nothing is tested with an old package version.
+                string built = RepositoryPaths.BuiltWebGpuPackageVersion(RepositoryPaths.NativeHostLibrary);
+                if (built != null && built != RepositoryPaths.WebGpuPackageVersion)
+                    throw new InvalidOperationException("The native host was built with " + RepositoryPaths.WebGpuPackageId + " " + built
+                        + "; the tests run only with " + RepositoryPaths.WebGpuPackageVersion + ". Build it again with `" + RepositoryPaths.NativeHostBuildCommand + "`.");
                 NativeLibrary.SetDllImportResolver(typeof(CyclesHost).Assembly, Resolve);
                 registered = true;
                 // The tests keep a known cache state: compile failures and times stay visible, and

@@ -228,6 +228,11 @@ def scenes():
              {'handle': 'add', 'type': 'add_closure'}, {'handle': 'add2', 'type': 'add_closure'}],
             [['a', 'Volume', 'add', 'Closure1'], ['s', 'Volume', 'add', 'Closure2'], ['add', 'Closure', 'add2', 'Closure1'], ['e', 'Emission', 'add2', 'Closure2'],
              ['add2', 'Closure', 'output', 'Volume']])),
+        'volume-coefficients-signed.json': scene('volumes/volume-coefficients-signed', 'A Volume Coefficients node whose linked Scatter Coefficients (object coordinates times 0.25 plus (0.1, 0.15, -0.05)) are negative in part of the box: the scatter closure takes the clamped weight, the extinction the signed one', graph=(
+            [{'handle': 'co', 'type': 'texture_coordinate'},
+             {'handle': 'm', 'type': 'vector_math', 'set': {'math_type': 'multiply_add', 'vector2': [0.25, 0.25, 0.25], 'vector3': [0.1, 0.15, -0.05]}},
+             {'handle': 'v', 'type': 'volume_coefficients', 'set': {'phase': 'Henyey-Greenstein', 'absorption_coeffs': [0.45, 0.45, 0.45], 'anisotropy': 0.2}}],
+            [['co', 'Object', 'm', 'Vector1'], ['m', 'Vector', 'v', 'Scatter Coefficients'], ['v', 'Volume', 'output', 'Volume']])),
     }
 
 

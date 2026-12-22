@@ -77,6 +77,19 @@ def beside(path, scene_id, description, *entries):
     return document
 
 
+def beside_subsurface(name, methods):
+    """Splats around the subsurface spheres: the rays that leave the walk or the disk meet splats, whose stochastic test hashes the
+    bits of the hit position, so a last-bit difference in those rays shows (native/DEVICE.md, item 274)."""
+    document = beside('subsurface/node-methods', 'gsplat/beside-subsurface-'+name, 'Splats beside subsurface scattering ('+', '.join(dict.fromkeys(methods))+'): the rays '
+                      'leaving the surface meet splats, whose decision follows the last bit of the ray',
+                      splat_cloud('splats', count=250, center=(0.0, -0.5, 0.0), spread=2.8), points.place('splats-object', 'splats'))
+    document['render'].update(width=96, height=72, samples=64)
+    for entry in document['nodes']:
+        if entry['handle'] in ('sss', 'sss-legacy'):
+            entry['graph']['nodes'][0]['set']['method'] = methods[entry['handle'] == 'sss-legacy']
+    return document
+
+
 def radiance_material():
     """A caller shader on splats: the radiance (Cycles evaluates it from the splat's coefficients when no radiance
     attribute exists) as a diffuse colour lit by the room, plus half of it as an emission."""
@@ -201,6 +214,8 @@ def scenes():
         radiance_material(), splat_cloud('splats', 'radiance-lit', seed=0.9, count=40, center=(0.0, 0.0, -0.8), spread=1.0, harmonics=True), points.place('splats-object', 'splats'))
     out['beside-caustics.json'] = beside('mnee/glass-sphere-caustic', 'gsplat/beside-caustics', 'Caustics with splats in the scene: a splat between the receiver and the '
         'light ends the walk where its stochastic test accepts', splat_cloud('splats', seed=1.7, count=40, center=(0.0, 0.3, -0.5), spread=1.0), points.place('splats-object', 'splats'))
+    for name, methods in (('walk', ('random_walk', 'random_walk_legacy')), ('burley', ('burley', 'burley'))):
+        out['beside-subsurface-'+name+'.json'] = beside_subsurface(name, methods)
     return out
 
 

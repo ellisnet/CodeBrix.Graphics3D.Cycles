@@ -13,19 +13,50 @@ fn microfacet_rotate(pnt:vec3<f32>,axis:vec3<f32>,angle:f32)->vec3<f32>{
         (m*axis.x*axis.y+axis.z*s)*pnt.x+(c+m*axis.y*axis.y)*pnt.y+(m*axis.y*axis.z-axis.x*s)*pnt.z,
         (m*axis.x*axis.z-axis.y*s)*pnt.x+(m*axis.y*axis.z+axis.x*s)*pnt.y+(c+m*axis.z*axis.z)*pnt.z);
 }
+//#if SVM_BSDF_MULTISCATTER_EXACT
+// A scene with a multiscatter GGX closure of a Glass, Metallic or Principled BSDF (SF_BSDF_MULTISCATTER_EXACT)
+// evaluates the table reads, the index helpers and microfacet_ggx_preserve_energy (closure/bsdf_microfacet.h,
+// util/lookup_table.h) in the pinned binary32 steps: every product rounded before the sum or difference it enters (an
+// ordering barrier: push word 31 is 0 in every dispatch and the compiler cannot see it, as rounded_steps), every
+// quotient and root correctly rounded.
+fn microfacet_fence(x:f32)->f32{return bitcast<f32>(bitcast<u32>(x)|p(31u));}
+fn microfacet_fence3(x:vec3<f32>)->vec3<f32>{return bitcast<vec3<f32>>(bitcast<vec3<u32>>(x)|vec3<u32>(p(31u)));}
+// lookup_table_read: (1.0f - t) * data0 + t * data1.
+fn microfacet_lerp(a:f32,b:f32,t:f32)->f32{return microfacet_fence((1.0-t)*a)+microfacet_fence(t*b);}
+// microfacet_ggx_preserve_energy: Fms = Fss * E_avg / (1 - Fss * (1 - E_avg)) and (1 + Fms * missing_factor) /
+// energy_scale per channel (the SSE quotients are correctly rounded); the three channels through one body (rounded_steps).
+fn microfacet_darkening(fss:vec3<f32>,average:f32,missing:f32,scale:f32)->vec3<f32>{
+    var out=vec3<f32>(0);let count=rounded_steps(3u);
+    for(var k=0u;k<count;k++){
+        let f=select(select(fss.z,fss.y,k==1u),fss.x,k==0u);
+        let fms=rounded_divide(f*average,1.0-microfacet_fence(f*(1.0-average)));
+        let d=rounded_divide(1.0+microfacet_fence(fms*missing),scale);
+        out=select(out,vec3<f32>(d),vec3<u32>(0u,1u,2u)==vec3<u32>(k));
+    }
+    return out;
+}
+//#endif
 fn microfacet_lut1(s:ptr<function,SvmState>,x:f32,offset:u32,size:u32)->f32{
     let count=table_count(G_lookup_table);
     if(size==0u||offset>count||size>count-offset){svm_error(s,512u);return 0.0;}
-    let value=clamp(x,0.0,1.0)*f32(size-1u);let index=min(u32(value),size-1u);let t=value-f32(index);
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let value=clamp(x,0.0,1.0)*f32(size-1u);let index=min(u32(value),size-1u);let t=value-f32(index);
+    let value=clamp(x,0.0,1.0)*f32(size-1u);let index=min(u32(value),size-1u);let t=microfacet_fence(value)-f32(index);
+//#endif
     let a=heap_float(table_at(G_lookup_table,offset+index,SIZE_lookup_table));if(t==0.0){return a;}
-    let b=heap_float(table_at(G_lookup_table,offset+min(index+1u,size-1u),SIZE_lookup_table));return (1.0-t)*a+t*b;
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let b=heap_float(table_at(G_lookup_table,offset+min(index+1u,size-1u),SIZE_lookup_table));return (1.0-t)*a+t*b;
+    let b=heap_float(table_at(G_lookup_table,offset+min(index+1u,size-1u),SIZE_lookup_table));return microfacet_lerp(a,b,t);
+//#endif
 }
 fn microfacet_lut2(s:ptr<function,SvmState>,x:f32,y:f32,offset:u32)->f32{
     let count=table_count(G_lookup_table);
     if(offset>count||1024u>count-offset){svm_error(s,512u);return 0.0;}
-    let value=clamp(y,0.0,1.0)*31.0;let index=min(u32(value),31u);let t=value-f32(index);
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let value=clamp(y,0.0,1.0)*31.0;let index=min(u32(value),31u);let t=value-f32(index);
+    let value=clamp(y,0.0,1.0)*31.0;let index=min(u32(value),31u);let t=microfacet_fence(value)-f32(index);
+//#endif
     let a=microfacet_lut1(s,x,offset+32u*index,32u);if(t==0.0){return a;}
-    let b=microfacet_lut1(s,x,offset+32u*min(index+1u,31u),32u);return (1.0-t)*a+t*b;
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let b=microfacet_lut1(s,x,offset+32u*min(index+1u,31u),32u);return (1.0-t)*a+t*b;
+    let b=microfacet_lut1(s,x,offset+32u*min(index+1u,31u),32u);return microfacet_lerp(a,b,t);
+//#endif
 }
 // mu_to_y_index (closure/bsdf_microfacet.h): the mu axis of the GGX energy and generalized Schlick tables is
 // indexed by safe_sqrtf(mu). The sheen and thin-film tables are not.
@@ -76,6 +107,7 @@ fn svm_glossy(s:ptr<function,SvmState>,data:u32,kind:u32,mix_weight:f32,visibili
     c.alpha_x=clamp(c.alpha_x,0.0,1.0);c.alpha_y=clamp(c.alpha_y,0.0,1.0);
     (*s).output.runtime_flag|=SR_BSDF;
     if(c.alpha_x*c.alpha_y>2e-10){(*s).output.runtime_flag|=SR_BSDF_HAS_EVAL;}
+//#if !SVM_BSDF_MULTISCATTER_EXACT
     if(kind==CLOSURE_BSDF_MICROFACET_MULTI_GGX_ID){
         let color=max(svm_input3(s,data+N_GlossyBsdfData_color),vec3<f32>(0));
         let roughness=sqrt(sqrt(c.alpha_x*c.alpha_y));let mu=dot((*s).geometry.wi,c.N);
@@ -89,6 +121,12 @@ fn svm_glossy(s:ptr<function,SvmState>,data:u32,kind:u32,mix_weight:f32,visibili
             c.weight*=darkening;c.sample_weight*=(darkening.x+darkening.y+darkening.z)*(1.0/3.0);
         }
     }
+//#endif
+//#if SVM_BSDF_MULTISCATTER_EXACT
+    // The same steps through principled_preserve (microfacet_ggx_preserve_energy, the exact table reads and quotients).
+    if(kind==CLOSURE_BSDF_MICROFACET_MULTI_GGX_ID){
+        principled_preserve(s,&c,(*s).geometry.wi,max(svm_input3(s,data+N_GlossyBsdfData_color),vec3<f32>(0)));if((*s).error!=0u){return;}}
+//#endif
     svm_closure_write((*s).output.closure_base+i*SVM_CLOSURE_BYTES,c);
 }
 // Native Glass/Refraction SVM setup; Fresnel data stays in canonical arena
@@ -106,18 +144,26 @@ fn ggx_dielectric(cosine:f32,eta:f32)->vec2<f32>{
 fn microfacet_lut2_size(s:ptr<function,SvmState>,x:f32,y:f32,offset:u32,xsize:u32,ysize:u32)->f32{
     let count=table_count(G_lookup_table);
     if(xsize==0u||ysize==0u||offset>count||xsize*ysize>count-offset){svm_error(s,512u);return 0.0;}
-    let value=clamp(y,0.0,1.0)*f32(ysize-1u);let index=min(u32(value),ysize-1u);let t=value-f32(index);
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let value=clamp(y,0.0,1.0)*f32(ysize-1u);let index=min(u32(value),ysize-1u);let t=value-f32(index);
+    let value=clamp(y,0.0,1.0)*f32(ysize-1u);let index=min(u32(value),ysize-1u);let t=microfacet_fence(value)-f32(index);
+//#endif
     let a=microfacet_lut1(s,x,offset+xsize*index,xsize);if(t==0.0){return a;}
-    let b=microfacet_lut1(s,x,offset+xsize*min(index+1u,ysize-1u),xsize);return (1.0-t)*a+t*b;
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let b=microfacet_lut1(s,x,offset+xsize*min(index+1u,ysize-1u),xsize);return (1.0-t)*a+t*b;
+    let b=microfacet_lut1(s,x,offset+xsize*min(index+1u,ysize-1u),xsize);return microfacet_lerp(a,b,t);
+//#endif
 }
 // lookup_table_read_3D of the glass energy and generalized Schlick tables: LUT3_RES_ROUGH x LUT3_RES_MU x LUT3_RES_IOR
 // (kernel/constants.h; the layout generator asserts that the tables read here share them).
 fn microfacet_lut3(s:ptr<function,SvmState>,x:f32,y:f32,z:f32,offset:u32)->f32{
     let count=table_count(G_lookup_table);let slice=LUT3_RES_ROUGH*LUT3_RES_MU;
     if(offset>count||slice*LUT3_RES_IOR>count-offset){svm_error(s,512u);return 0.0;}
-    let value=clamp(z,0.0,1.0)*f32(LUT3_RES_IOR-1u);let index=min(u32(value),LUT3_RES_IOR-1u);let t=value-f32(index);
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let value=clamp(z,0.0,1.0)*f32(LUT3_RES_IOR-1u);let index=min(u32(value),LUT3_RES_IOR-1u);let t=value-f32(index);
+    let value=clamp(z,0.0,1.0)*f32(LUT3_RES_IOR-1u);let index=min(u32(value),LUT3_RES_IOR-1u);let t=microfacet_fence(value)-f32(index);
+//#endif
     let a=microfacet_lut2_size(s,x,y,offset+slice*index,LUT3_RES_ROUGH,LUT3_RES_MU);if(t==0.0){return a;}
-    let b=microfacet_lut2_size(s,x,y,offset+slice*min(index+1u,LUT3_RES_IOR-1u),LUT3_RES_ROUGH,LUT3_RES_MU);return (1.0-t)*a+t*b;
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let b=microfacet_lut2_size(s,x,y,offset+slice*min(index+1u,LUT3_RES_IOR-1u),LUT3_RES_ROUGH,LUT3_RES_MU);return (1.0-t)*a+t*b;
+    let b=microfacet_lut2_size(s,x,y,offset+slice*min(index+1u,LUT3_RES_IOR-1u),LUT3_RES_ROUGH,LUT3_RES_MU);return microfacet_lerp(a,b,t);
+//#endif
 }
 fn svm_glass(s:ptr<function,SvmState>,data:u32,kind:u32,mix_weight:f32,visibility:u32){
 //#if SVM_BSDF_GLASS_MULTISCATTER else     let glass=kind==CLOSURE_BSDF_MICROFACET_GGX_GLASS_ID;
@@ -367,30 +413,46 @@ fn principled_fresnel(c:SvmClosure,cosine:f32)->PrincipledFresnel{
 }
 // bsdf_microfacet_estimate_albedo with reflection evaluated (one LUT call site).
 fn principled_albedo(s:ptr<function,SvmState>,c:SvmClosure,transmission:bool)->vec3<f32>{
-    let cos_ni=dot((*s).geometry.wi,c.N);let model=u32(c.roughness);
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let cos_ni=dot((*s).geometry.wi,c.N);let model=u32(c.roughness);
+    let cos_ni=rounded_dot((*s).geometry.wi,c.N);let model=u32(c.roughness);
+//#endif
 //#if SVM_BSDF_THIN_FILM
     if(c.a>0.1){let f=principled_fresnel(c,cos_ni);return f.reflection+select(vec3<f32>(0),f.transmission,transmission&&c.kind==CLOSURE_BSDF_MICROFACET_GGX_GLASS_ID);}
 //#endif
     if(model==1u&&!(c.ior>1.0)){return vec3<f32>(ggx_dielectric(cos_ni,c.ior).x);}
     var z=0.5;var table=data_word(D_ggx_gen_schlick_s);
-    if(model!=5u){z=sqrt(abs((c.ior-1.0)/(c.ior+1.0)));table=data_word(D_ggx_gen_schlick_ior_s);}
-    let v=microfacet_lut3(s,sqrt(sqrt(c.alpha_x*c.alpha_y)),microfacet_mu_index(cos_ni),z,table);
+//#if SVM_BSDF_MULTISCATTER_EXACT else     if(model!=5u){z=sqrt(abs((c.ior-1.0)/(c.ior+1.0)));table=data_word(D_ggx_gen_schlick_ior_s);}
+    if(model!=5u){z=rounded_sqrt(abs(rounded_divide(c.ior-1.0,c.ior+1.0)));table=data_word(D_ggx_gen_schlick_ior_s);}
+//#endif
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let v=microfacet_lut3(s,sqrt(sqrt(c.alpha_x*c.alpha_y)),microfacet_mu_index(cos_ni),z,table);
+    let v=microfacet_lut3(s,rounded_sqrt(rounded_sqrt(c.alpha_x*c.alpha_y)),microfacet_mu_index(cos_ni),z,table);
+//#endif
     var f0=c.multiscatter;if(model==1u){f0=vec3<f32>(ggx_f0(c.ior));}
-    let f=f0+v*(vec3<f32>(1)-f0);if(model!=4u){return f;}
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let f=f0+v*(vec3<f32>(1)-f0);if(model!=4u){return f;}
+    let f=f0+microfacet_fence3(v*(vec3<f32>(1)-f0));if(model!=4u){return f;}
+//#endif
     return f*c.reflection_tint+select(vec3<f32>(0),(vec3<f32>(1)-f)*c.transmission_tint,transmission);
 }
 //#endif
 //#if SVM_BSDF_PRESERVE_ENERGY
 // microfacet_ggx_preserve_energy.
 fn principled_preserve(s:ptr<function,SvmState>,c:ptr<function,SvmClosure>,wi:vec3<f32>,fss:vec3<f32>){
-    let mu=microfacet_mu_index(dot(wi,(*c).N));let rough=sqrt(sqrt((*c).alpha_x*(*c).alpha_y));var e:f32;var average:f32;
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let mu=microfacet_mu_index(dot(wi,(*c).N));let rough=sqrt(sqrt((*c).alpha_x*(*c).alpha_y));var e:f32;var average:f32;
+    let mu=microfacet_mu_index(rounded_dot(wi,(*c).N));let rough=rounded_sqrt(rounded_sqrt((*c).alpha_x*(*c).alpha_y));var e:f32;var average:f32;
+//#endif
     if((*c).kind!=CLOSURE_BSDF_MICROFACET_GGX_GLASS_ID){e=microfacet_lut2(s,rough,mu,data_word(D_ggx_E));average=microfacet_lut1(s,rough,data_word(D_ggx_Eavg),32u);}
     else{var ior=(*c).ior;var table=data_word(D_ggx_glass_E);var average_table=data_word(D_ggx_glass_Eavg);
         if(ior<1.0){ior=rounded_divide(1.0,ior);table=data_word(D_ggx_glass_inv_E);average_table=data_word(D_ggx_glass_inv_Eavg);}
-        let z=sqrt(abs((ior-1.0)/(ior+1.0)));e=microfacet_lut3(s,rough,mu,z,table);average=microfacet_lut2_size(s,rough,z,average_table,LUT_GGX_GLASS_E_RES_ROUGH,LUT_GGX_GLASS_E_RES_IOR);}
+//#if SVM_BSDF_MULTISCATTER_EXACT else         let z=sqrt(abs((ior-1.0)/(ior+1.0)));e=microfacet_lut3(s,rough,mu,z,table);average=microfacet_lut2_size(s,rough,z,average_table,LUT_GGX_GLASS_E_RES_ROUGH,LUT_GGX_GLASS_E_RES_IOR);}
+        let z=rounded_sqrt(abs(rounded_divide(ior-1.0,ior+1.0)));e=microfacet_lut3(s,rough,mu,z,table);average=microfacet_lut2_size(s,rough,z,average_table,LUT_GGX_GLASS_E_RES_ROUGH,LUT_GGX_GLASS_E_RES_IOR);}
+//#endif
     if((*s).error!=0u){return;}
-    let missing=(1.0-e)/e;(*c).energy_scale=1.0+missing;
-    if(any(fss!=vec3<f32>(1))){let fms=fss*average/(vec3<f32>(1)-fss*(1.0-average));let darkening=(vec3<f32>(1)+fms*missing)/(*c).energy_scale;
+//#if SVM_BSDF_MULTISCATTER_EXACT else     let missing=(1.0-e)/e;(*c).energy_scale=1.0+missing;
+    let missing=rounded_divide(1.0-e,e);(*c).energy_scale=1.0+missing;
+//#endif
+//#if SVM_BSDF_MULTISCATTER_EXACT else     if(any(fss!=vec3<f32>(1))){let fms=fss*average/(vec3<f32>(1)-fss*(1.0-average));let darkening=(vec3<f32>(1)+fms*missing)/(*c).energy_scale;
+    if(any(fss!=vec3<f32>(1))){let darkening=microfacet_darkening(fss,average,missing,(*c).energy_scale);
+//#endif
         (*c).weight*=darkening;(*c).sample_weight*=principled_average(darkening);}
 }
 //#endif

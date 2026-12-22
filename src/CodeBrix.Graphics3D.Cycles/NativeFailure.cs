@@ -14,7 +14,7 @@ public sealed class NativeFailure(int status, string message) : CyclesException(
 {
     /// <summary>
     /// Gets the native status code as an integer: 1 invalid argument, 2 unsupported, 3 failed,
-    /// 4 cancelled, 5 not ready, 6 buffer too small, 7 not found. <see cref="CyclesException.NativeStatus"/>
+    /// 4 cancelled, 5 not ready, 6 buffer too small, 7 not found, 8 GPU busy. <see cref="CyclesException.NativeStatus"/>
     /// carries the same value as a <see cref="Cycles.NativeStatus"/>.
     /// </summary>
     public int Status { get; } = status;

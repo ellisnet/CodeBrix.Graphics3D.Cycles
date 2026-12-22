@@ -421,6 +421,8 @@ of a shadow set, and emissive splats the dedicated light kernels pick), `beside-
 `bake-diffuse` (bakes of a mesh whose rays meet splats), `denoising-features`, `data-passes`, `motion-pass` and
 `denoise-on` (the passes of splat hits, and a denoised render), `beside-ao-node`, `beside-raycast` and `beside-caustics`
 (the Ambient Occlusion and Raycast nodes and the caustic walk with splats in the scene).
+`beside-subsurface-walk` and `beside-subsurface-burley` put 250 splats around subsurface spheres: the rays that leave the walk or
+the disk meet splats, whose decision shows a difference in the last bit of those rays (native/DEVICE.md, item 274).
 
 ## Denoising scenes (`scenes/denoise/`)
 

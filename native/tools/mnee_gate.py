@@ -16,6 +16,7 @@ from build import REPO, WORK, PACKAGE
 from device_gate import sha, save
 from render_gate import inputs
 import render_replay
+import webgpu_package
 
 def main():
     parser = argparse.ArgumentParser()
@@ -36,6 +37,7 @@ def main():
         else:
             # --skip-build builds nothing, so every program the gate runs must already exist: name each missing one
             # and the command that builds it instead of failing on its hash.
+            webgpu_package.require_current_build(WORK/'cycles-build')
             needed = {WORK/'cycles-build/bin'/('codebrix_cycles_'+kind+'_gate'): 'python3 native/tools/build_cycles.py --jobs 6 --target codebrix_cycles_'+kind+'_gate' for kind in kinds}
             needed[render_replay.BASE/'linux-x64/render_replay'] = 'python3 native/tools/render_replay.py build --rid linux-x64'
             missing = ['%s (build it with: %s)' % (path, command) for path, command in needed.items() if not path.is_file()]

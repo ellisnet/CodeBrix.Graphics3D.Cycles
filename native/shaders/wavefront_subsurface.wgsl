@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Jeremy Ellis and contributors
-// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2017-2024, Arm Limited.
+// SPDX-License-Identifier: Apache-2.0 AND MIT
 // Subsurface scattering on the WebGPU device (pinned integrator/subsurface.h, subsurface_random_walk.h,
 // closure/bssrdf.h, closure/volume.h; pipelines.h SF_SUBSURFACE, SF_SUBSURFACE_ENTRY). The surface stages pick a
 // BSSRDF closure like a BSDF (surface_shader_bsdf_bssrdf_pick), subsurface_bounce sends the path into the surface
 // and queues DEVICE_KERNEL_INTEGRATOR_INTERSECT_SUBSURFACE, whose entry (intersect_subsurface) runs the random walk
 // against the object's own BVH (raytrace_traverse, local closest hit) and queues the exit point for surface
 // shading, where a diffuse closure replaces the shader (subsurface_shader_data_setup). Every product is rounded
-// before its sum and quotients, square roots, expf and logf are correctly rounded (the oracle kernels'
-// -ffp-contract=off order).
+// before its sum, quotients and square roots are correctly rounded (the oracle kernels' -ffp-contract=off order), and
+// expf, logf, sinf and cosf give the values of the reference's C library (ss_host_exp, ss_host_log, native_phase_sincos).
 //#if SUBSURFACE
 fn ss_bssrdf_kind(kind:u32)->bool{return kind>=SS_CLOSURE_BURLEY&&kind<=SS_CLOSURE_RANDOM_WALK_SKIN;}
 fn ss_bsdf_or_bssrdf(kind:u32)->bool{return kind!=SS_CLOSURE_NONE&&kind<=SS_CLOSURE_RANDOM_WALK_SKIN;}
@@ -106,6 +107,52 @@ fn ss_exit(slot:u32,geometry:SurfaceData,e:SvmResult,evaluated:bool){
 const SS_SR_EXIT_POINT:u32=0x80000000u;
 //#endif
 //#endif
+//#if SUBSURFACE_ENTRIES
+// ss_host_log and ss_host_exp: Copyright (c) 2017-2024, Arm Limited (MIT, from MIT OR Apache-2.0 WITH LLVM-exception); changes
+// Copyright (c) 2026 Jeremy Ellis and contributors (Apache-2.0). Source pin: third_party/arm-math-import.json; selected MIT grant:
+// third_party/arm-optimized-routines/LICENSE.
+// expf and logf as the reference's C library returns them (glibc; the Arm Optimized Routines v25.01 expf.c and logf.c with
+// the data of exp2f_data.c and logf_data.c). The correctly rounded value differs from logf in one input of 140 of (0, 1] and
+// from expf in one of 1,600: a step length one last bit off moves the rest of the walk, and a splat's stochastic test hashes the
+// bits of its hit position (native/DEVICE.md, item 274). The binary64 steps run in two binary32 parts.
+// logf of a positive normal x: x = 2^k z, r = z invc - 1, log(x) = log1p(r) + logc + k ln2.
+fn ss_host_log(x:f32)->f32{
+    let bits=bitcast<u32>(x);let offset=bits-0x3f330000u;let i=(offset>>19u)&15u;let k=f32(bitcast<i32>(offset)>>23u);let z=bitcast<f32>(bits-(offset&0xff800000u));
+    var inverse=array<vec2<f32>,16>(vec2<f32>(1.39890718460083,-2.2454301529251097e-08),vec2<f32>(1.3403141498565674,3.9807233065403125e-08),vec2<f32>(1.2864322662353516,-5.611123654603034e-08),vec2<f32>(1.2367150783538818,-5.692689342140511e-08),
+        vec2<f32>(1.1906976699829102,4.668826392162373e-08),vec2<f32>(1.147982120513916,-1.8458273132182512e-08),vec2<f32>(1.1082251071929932,3.7634222849192156e-08),vec2<f32>(1.0711297988891602,-5.758342069839273e-08),
+        vec2<f32>(1.0364372730255127,5.95177063189567e-09),vec2<f32>(1.0,0.0),vec2<f32>(0.9492859840393066,-4.465400937903041e-09),vec2<f32>(0.8951049447059631,-1.8450627692345734e-09),
+        vec2<f32>(0.8476821780204773,-1.5985367696202957e-08),vec2<f32>(0.8050314784049988,6.76420119916088e-09),vec2<f32>(0.7664670944213867,6.46292397377124e-09),vec2<f32>(0.7314286231994629,-1.9883135138343278e-08));
+    var logarithm=array<vec2<f32>,16>(vec2<f32>(-0.33569133281707764,-5.117452017699975e-10),vec2<f32>(-0.2929040491580963,-7.2193109268425815e-09),vec2<f32>(-0.2518726587295532,6.358163440189912e-10),vec2<f32>(-0.21245868504047394,-3.0306985809858134e-09),
+        vec2<f32>(-0.1745394468307495,-5.006707048949011e-09),vec2<f32>(-0.13800570368766785,-3.544307958236459e-09),vec2<f32>(-0.10275976359844208,-3.3870093396615175e-09),vec2<f32>(-0.06871392577886581,1.3086605132883733e-09),
+        vec2<f32>(-0.035789139568805695,8.289828823393464e-10),vec2<f32>(0.0,0.0),vec2<f32>(0.052045177668333054,-2.390380948735782e-10),vec2<f32>(0.11081431061029434,2.3775850177543134e-09),
+        vec2<f32>(0.1652495265007019,-4.131187836264871e-09),vec2<f32>(0.2168738842010498,6.115949968688028e-09),vec2<f32>(0.26596349477767944,8.034460208250493e-09),vec2<f32>(0.31275567412376404,-7.716407957047977e-09));
+    var coefficients=array<vec2<f32>,2>(vec2<f32>(0.33345675468444824,1.1059618110209612e-08),vec2<f32>(-0.4999997615814209,1.3001210774632455e-08));
+    let c=inverse[i];let l=logarithm[i];let product=trig_product(z,c.x);let head=trig_two_sum(product.x,-1.0);
+    let r=trig_two_sum(head.x,rounded_add(head.y,rounded_add(product.y,z*c.y)));
+    var q=vec2<f32>(-0.25089341402053833,-8.121832983931654e-09);for(var j=0u;j<2u;j++){q=trig_coeff(coefficients[j],trig_mul(q,r));}
+    q=trig_mul(trig_mul(q,r),r);
+    let e=trig_product(k,0.6931471824645996);let a=trig_two_sum(e.x,l.x);let low=rounded_add(a.y,rounded_add(rounded_add(e.y,k*-1.9046542121259336e-09),l.y));
+    let b=trig_two_sum(a.x,r.x);let sum=trig_two_sum(b.x,q.x);
+    return rounded_add(sum.x,rounded_add(sum.y,rounded_add(b.y,rounded_add(rounded_add(low,r.y),q.y))));
+}
+// expf: x 32/ln2 = k + r, exp(x) = 2^(k/32) 2^(r/32).
+fn ss_host_exp(x:f32)->f32{
+    if(!(x==x)){return x;}if(x>88.72284){return bitcast<f32>(0x7f800000u);}if(x< -103.97208){return 0.0;}
+    let z=trig_product(x,46.16624069213867);let k=round(z.x);let head=trig_two_sum(z.x,-k);let r=trig_two_sum(head.x,rounded_add(head.y,rounded_add(z.y,x*6.163081707200035e-07)));
+    let n=i32(k);let i=n&31;
+    var powers=array<vec2<f32>,32>(vec2<f32>(1.0,0.0),vec2<f32>(1.0218971967697144,-4.811559861650494e-08),vec2<f32>(1.0442737340927124,4.8334701574503924e-08),vec2<f32>(1.0671404600143433,-5.9337519786595294e-08),
+        vec2<f32>(1.0905077457427979,-1.3077539939843064e-08),vec2<f32>(1.114386796951294,-5.435540018083884e-08),vec2<f32>(1.1387885808944702,5.386222312608879e-08),vec2<f32>(1.1637248992919922,-4.051441493402308e-08),
+        vec2<f32>(1.1892070770263672,3.797635272917432e-08),vec2<f32>(1.215247392654419,-3.267394887984665e-08),vec2<f32>(1.2418577671051025,4.496838101886169e-08),vec2<f32>(1.2690509557724,1.419333317542737e-09),
+        vec2<f32>(1.2968395948410034,-4.018999533172973e-08),vec2<f32>(1.3252366781234741,-3.496373324196611e-08),vec2<f32>(1.3542555570602417,-1.0123349269974824e-08),vec2<f32>(1.3839099407196045,-5.875577357983275e-08),
+        vec2<f32>(1.4142135381698608,2.4203234971764687e-08),vec2<f32>(1.4451807737350464,3.324199937537742e-08),vec2<f32>(1.4768261909484863,-4.500898853621038e-08),vec2<f32>(1.5091644525527954,-2.4959373234878512e-08),
+        vec2<f32>(1.5422108173370361,8.070904833346049e-09),vec2<f32>(1.5759809017181396,-5.661025426206834e-08),vec2<f32>(1.610490322113037,9.836217174097328e-09),vec2<f32>(1.6457555294036865,-5.124972091152813e-08),
+        vec2<f32>(1.6817928552627563,-2.4755326677450284e-08),vec2<f32>(1.7186193466186523,-4.8496175963919086e-08),vec2<f32>(1.7562521696090698,-9.235770370707996e-09),vec2<f32>(1.7947090864181519,-1.141504490931311e-08),
+        vec2<f32>(1.8340080976486206,-1.1239277952768134e-08),vec2<f32>(1.8741676807403564,-4.663005626071026e-08),vec2<f32>(1.9152065515518188,9.845328108326612e-09),vec2<f32>(1.9571441411972046,-1.7021804410433106e-08));
+    var coefficients=array<vec2<f32>,3>(vec2<f32>(0.00023459810472559184,-6.8305018759151626e-12),vec2<f32>(0.021660849452018738,-5.5405603716085494e-11),vec2<f32>(1.0,0.0));
+    var q=vec2<f32>(1.6938358839979628e-06,4.109405754592656e-14);for(var j=0u;j<3u;j++){q=trig_coeff(coefficients[j],trig_mul(q,r));}
+    q=trig_mul(q,powers[i]);return ldexp(rounded_add(q.x,q.y),(n-i)/32);
+}
+//#endif
 //#if SUBSURFACE_ENTRY
 // powf (correctly rounded) with powf of 0 as the C library.
 fn ss_pow(x:f32,y:f32)->f32{if(x==0.0){return select(select(1.0,bitcast<f32>(0x7f800000u),y<0.0),0.0,y>0.0);}return vp_pow(x,y);}
@@ -118,7 +165,7 @@ fn ss_channel_pdf(albedo:vec3<f32>,throughput:vec3<f32>)->vec3<f32>{
 // subsurface_random_walk_remap with the polynomial fit (legacy random walk and the skin model): the powers of g
 // as successive products, each sum in source order.
 fn ss_poly(c:array<f32,8>,g:f32)->f32{var power=g;var sum=c[0];for(var k=1u;k<8u;k++){sum=rounded_add(sum,c[k]*power);power*=g;}return sum;}
-fn ss_exp_poly(c:array<f32,7>,g:f32)->f32{var power=g*g;var sum=c[0]*g;for(var k=1u;k<7u;k++){sum=rounded_add(sum,c[k]*power);power*=g;}return ss_exp(sum);}
+fn ss_exp_poly(c:array<f32,7>,g:f32)->f32{var power=g*g;var sum=c[0]*g;for(var k=1u;k<7u;k++){sum=rounded_add(sum,c[k]*power);power*=g;}return ss_host_exp(sum);}
 fn ss_remap_fit(albedo:f32,d:f32,g:f32)->vec2<f32>{
     let a=ss_poly(array<f32,8>(1.8260523782,-1.28451056436,-1.79904629312,9.19393289202,-22.8215585862,32.0234874259,-23.6264803333,7.21067002658),g);
     let b=rounded_add(4.98511194385,0.127355959438*ss_exp_poly(array<f32,7>(31.1491581433,-201.847017512,841.576016723,-2018.09288505,2731.71560286,-1935.41424244,559.009054474),g));
@@ -133,7 +180,7 @@ fn ss_remap_fit(albedo:f32,d:f32,g:f32)->vec2<f32>{
 }
 // eval_phase_dwivedi, sample_phase_dwivedi.
 fn ss_dwivedi_eval(v:f32,phase_log:f32,cosine:f32)->f32{return rounded_divide(1.0,rounded_add(v,-cosine)*phase_log);}
-fn ss_dwivedi_sample(v:f32,phase_log:f32,rand:f32)->f32{return rounded_add(v,-(rounded_add(v,1.0)*ss_exp(-rand*phase_log)));}
+fn ss_dwivedi_sample(v:f32,phase_log:f32,rand:f32)->f32{return rounded_add(v,-(rounded_add(v,1.0)*ss_host_exp(-rand*phase_log)));}
 // direction_from_cosine: spherical_cos_to_direction about D (make_orthonormals, to_global).
 fn ss_direction_from_cosine(d:vec3<f32>,cosine:f32,randv:f32)->vec3<f32>{
     let sine=rounded_sqrt(max(rounded_add(1.0,-cosine*cosine),0.0));let sc=native_phase_sincos(6.283185307179586*randv);
@@ -240,7 +287,7 @@ fn ss_volume_record(from_P:vec3<f32>,to_P:vec3<f32>,self_prim:u32){
     let exponent=rounded_add(rounded_add(2.44294,-(0.0215813*alpha_max)),rounded_divide(0.578637,alpha_max));
     let diffusion_length=rounded_divide(1.0,rounded_sqrt(rounded_add(1.0,-ss_pow(alpha_max,exponent))));
     if(diffusion_length==1.0){ss_terminate(index);return;}
-    let phase_log=vp_logf(rounded_divide(rounded_add(diffusion_length,1.0),rounded_add(diffusion_length,-1.0)));
+    let phase_log=ss_host_log(rounded_divide(rounded_add(diffusion_length,1.0),rounded_add(diffusion_length,-1.0)));
     var offset=ss_hash_seeded(state_half(S_path_rng_offset,index),0xdeadbeefu)&~3u;
     var hit=false;var have_opposite=false;var opposite_distance=0.0;
     let guided_fraction_org=rounded_add(1.0,-max(0.5,ss_pow(abs(anisotropy),0.125)));
@@ -266,7 +313,7 @@ fn ss_volume_record(from_P:vec3<f32>,to_P:vec3<f32>,self_prim:u32){
             var guide_backward=false;
             if(have_opposite){
                 let x=clamp(rounded_dot(ray_P-P,-N),0.0,opposite_distance);
-                backward_fraction=rounded_divide(1.0,rounded_add(1.0,ss_exp(rounded_divide(rounded_add(opposite_distance,-(2.0*x)),diffusion_length))));
+                backward_fraction=rounded_divide(1.0,rounded_add(1.0,ss_host_exp(rounded_divide(rounded_add(opposite_distance,-(2.0*x)),diffusion_length))));
                 guide_backward=rv[3]<backward_fraction;
             }
             let rand_scatter=vec2<f32>(rv[4],rv[5]);
@@ -283,7 +330,7 @@ fn ss_volume_record(from_P:vec3<f32>,to_P:vec3<f32>,self_prim:u32){
             backward_stretching=rounded_add(1.0,rounded_divide(cos_theta,diffusion_length));
             if(guided){sample_sigma_t*=select(forward_stretching,backward_stretching,guide_backward);}
         }
-        var t=rounded_divide(-vp_logf(rounded_add(1.0,-randt)),sample_sigma_t);
+        var t=rounded_divide(-ss_host_log(rounded_add(1.0,-randt)),sample_sigma_t);
         if(bounce==0u){ray_tmax=max(t,rounded_divide(10.0,min(min(sigma_t.x,sigma_t.y),sigma_t.z)));}
         else{ray_tmax=t;self_prim=NONE;}
         hits=raytrace_traverse(geometry,ray_P,ray_D,0.0,ray_tmax,object,NONE,self_prim,AO_VISIBILITY_OBJECT_ALL,0u,false);
@@ -298,7 +345,7 @@ fn ss_volume_record(from_P:vec3<f32>,to_P:vec3<f32>,self_prim:u32){
         // subsurface_random_walk_pdf of sigma_t and of the forward and backward stretched sigma_t: the nine
         // exponentials through one call site (an opaque loop bound, as above).
         let sigmas=array<vec3<f32>,3>(st,forward_stretching*st,backward_stretching*st);var e=array<vec3<f32>,3>(vec3<f32>(0),vec3<f32>(0),vec3<f32>(0));
-        for(var k=0u;k<(9u|load_word(p(17u)+12u));k++){if(k>=9u){break;}e[k/3u][k%3u]=ss_exp(-sigmas[k/3u][k%3u]*t);}
+        for(var k=0u;k<(9u|load_word(p(17u)+12u));k++){if(k>=9u){break;}e[k/3u][k%3u]=ss_host_exp(-sigmas[k/3u][k%3u]*t);}
         let transmittance=e[0];
         var pdf=select(st*transmittance,transmittance,hit);
         if(bounce>0u){
@@ -355,14 +402,14 @@ const SS_BURLEY_INV_CDF:f32=1.0036341;
 // bssrdf_burley_eval and bssrdf_burley_pdf (d: the channel's scaled radius).
 fn ss_burley_pdf(d:f32,r:f32)->f32{
     if(r==0.0||r>=16.0*d){return 0.0;}
-    let e3=ss_exp(-rounded_divide(r,3.0*d));let e=(e3*e3)*e3;
+    let e3=ss_host_exp(-rounded_divide(r,3.0*d));let e=(e3*e3)*e3;
     return rounded_divide(rounded_add(e,e3),4.0*d)*SS_BURLEY_INV_CDF;
 }
 // bssrdf_burley_root_find: the scaled radius whose CDF is xi (Newton-Raphson from the curve-fit guess).
 fn ss_burley_root(xi:f32)->f32{
-    var r=15.0;if(xi<=0.9){r=rounded_add(ss_exp((xi*xi)*2.4),-1.0);}
+    var r=15.0;if(xi<=0.9){r=rounded_add(ss_host_exp((xi*xi)*2.4),-1.0);}
     for(var i=0u;i<10u;i++){
-        let e3=ss_exp(-rounded_divide(r,3.0));let e=(e3*e3)*e3;
+        let e3=ss_host_exp(-rounded_divide(r,3.0));let e=(e3*e3)*e3;
         let f=rounded_add(rounded_add(rounded_add(1.0,-(0.25*e)),-(0.75*e3)),-xi);let df=rounded_add(0.25*e,0.25*e3);
         if(abs(f)<1e-6||df==0.0){break;}
         r=max(rounded_add(r,-rounded_divide(f,df)),0.0);
@@ -409,7 +456,7 @@ fn ss_disk_lcg(index:u32)->u32{
     else if(rand.y<0.75){disk_N=frame[0];disk_T=Ng;pick=vec3<f32>(0.25,0.5,0.25);rand.y=rounded_add(rand.y,-0.5)*4.0;}
     else{disk_N=frame[1];disk_B=Ng;pick=vec3<f32>(0.25,0.25,0.5);rand.y=rounded_add(rand.y,-0.75)*4.0;}
     let phi=6.2831855*rand.y;let disk=ss_disk_sample(radius,rand.x);let disk_r=disk.x;let disk_height=disk.y;
-    let sc=trig_sincos_wide(phi);let disk_P=rounded_add3((disk_r*sc.y)*disk_T,(disk_r*sc.x)*disk_B);
+    let sc=native_phase_sincos(phi);let disk_P=rounded_add3((disk_r*sc.y)*disk_T,(disk_r*sc.x)*disk_B);
     let ray_P=rounded_add3(rounded_add3(P,disk_N*disk_height),disk_P);let ray_D=-disk_N;
     // scene_intersect_local: intersection_ray_valid (the direction is a unit vector), then every hit of the object
     // recorded, at most BSSRDF_MAX_HITS kept by the reservoir.

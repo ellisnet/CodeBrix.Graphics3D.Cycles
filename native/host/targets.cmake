@@ -74,7 +74,16 @@ endif()
 # tests/host/windows supplies the threads subset). Other platforms still require
 # lifecycle execution; compiling a library alone does not establish it.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID OR APPLE OR WIN32)
+  # The GPU selection rule (native/src/gpu_selection.h) with made-up GPUs; needs neither the host nor a GPU.
+  add_executable(codebrix_gpu_selection_test "${CODEBRIX_NATIVE_ROOT}/tests/gpu_selection_test.cpp")
+  target_compile_features(codebrix_gpu_selection_test PRIVATE cxx_std_20)
+  target_include_directories(codebrix_gpu_selection_test PRIVATE "${CODEBRIX_NATIVE_ROOT}/src")
   find_package(Threads REQUIRED)
+  # The lock that keeps renders on one GPU apart (native/src/gpu_lock.h); needs neither the host nor a GPU.
+  add_executable(codebrix_gpu_lock_test "${CODEBRIX_NATIVE_ROOT}/tests/gpu_lock_test.cpp")
+  target_compile_features(codebrix_gpu_lock_test PRIVATE cxx_std_20)
+  target_include_directories(codebrix_gpu_lock_test PRIVATE "${CODEBRIX_NATIVE_ROOT}/src")
+  target_link_libraries(codebrix_gpu_lock_test PRIVATE Threads::Threads)
   # The original and overlaid color implementations must have the same native
   # math options. Cycles sets these in its src/util directory, not on consumers.
   add_library(codebrix_host_reference_color OBJECT "${PROJECT_SOURCE_DIR}/src/util/colorspace.cpp")

@@ -243,16 +243,17 @@ extern "C" int cbc_host_bake(CBCHost handle, const CBCBakeConfig *config, float 
     validate_upscale_factor(scene);
     validate_bake_dicing(host, request);
     TextureBakeMap map = bake_map(request, int(config->width), int(config->height));
+    // The position pass is not divided by the sample count, but the kernel adds to it
+    // once per sample: one sample, at the texel centre, is the exact value.
+    const int samples = request.type->pass == PASS_POSITION ? 1 : int(config->samples);
+    host.requested_samples = uint64_t(samples);
+    ActiveRender active(host);
     struct Prune { Host &host; ~Prune() { prune_bakes(host); } } prune{host};
     reconcile_bakes(host);
     host.prepare_graphs();
     WorldVolumeLight world_light{scene}; world_volume_light(host, world_light);
     recover_device(host);
     reconcile_displacement(host);  // host_edits.inc, as in cbc_host_render
-    // The position pass is not divided by the sample count, but the kernel adds to it
-    // once per sample: one sample, at the texel centre, is the exact value.
-    const int samples = request.type->pass == PASS_POSITION ? 1 : int(config->samples);
-    host.requested_samples = uint64_t(samples);
     scene.camera->set_full_width(int(config->width)); scene.camera->set_full_height(int(config->height));
     scene.camera->set_screen_size(int(config->width), int(config->height)); host.fit_viewplane();
     auto params = session.params; params.samples = samples;
@@ -268,10 +269,9 @@ extern "C" int cbc_host_bake(CBCHost handle, const CBCBakeConfig *config, float 
     BufferParams buffers; buffers.width = buffers.full_width = buffers.window_width = int(config->width);
     buffers.height = buffers.full_height = buffers.window_height = int(config->height);
     host.result = Result{}; host.result.width = buffers.width; host.result.height = buffers.height;
-    host.result.pixels.assign(size_t(config->width) * config->height * 4, -1000.0f); host.cancellation = false; host.tiled_reads->begin();
+    host.result.pixels.assign(size_t(config->width) * config->height * 4, -1000.0f);
     host.result.bake_map = &map;
     host.last_sample = -1; host.last_status.clear();
-    struct Active { Host &host; Active(Host &h) : host(h) { host.rendering = true; } ~Active() { host.rendering = false; } } active(host);
     BakeScope scope{scene};
     scope.display_pass = scene.film->get_display_pass();
     scene.film->set_display_pass(PASS_COMBINED);

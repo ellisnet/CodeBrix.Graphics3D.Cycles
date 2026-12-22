@@ -55,9 +55,11 @@
 	-->
 	<PropertyGroup>
 		<_VersionBaseYear>2026</_VersionBaseYear>
-		<_VersionYears>$([MSBuild]::Subtract($([System.DateTime]::UtcNow.Year), $(_VersionBaseYear)))</_VersionYears>
-		<_VersionDayOfYear>$([System.DateTime]::UtcNow.DayOfYear)</_VersionDayOfYear>
-		<_VersionMinuteOfDay>$([System.Convert]::ToInt32($([System.Math]::Floor($([System.DateTime]::UtcNow.TimeOfDay.TotalMinutes)))))</_VersionMinuteOfDay>
+		<!-- One reading of the clock, so that a build at a minute or day boundary cannot mix two times. -->
+		<_VersionTicks>$([System.DateTime]::UtcNow.Ticks)</_VersionTicks>
+		<_VersionYears>$([MSBuild]::Subtract($([System.DateTime]::new($(_VersionTicks)).Year), $(_VersionBaseYear)))</_VersionYears>
+		<_VersionDayOfYear>$([System.DateTime]::new($(_VersionTicks)).DayOfYear)</_VersionDayOfYear>
+		<_VersionMinuteOfDay>$([System.Convert]::ToInt32($([System.Math]::Floor($([System.DateTime]::new($(_VersionTicks)).TimeOfDay.TotalMinutes)))))</_VersionMinuteOfDay>
 		<BuildVersion Condition="'$(BuildVersion)'==''">1.$(_VersionYears).$(_VersionDayOfYear).$(_VersionMinuteOfDay)</BuildVersion>
 	</PropertyGroup>
 

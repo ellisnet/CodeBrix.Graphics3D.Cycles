@@ -264,6 +264,30 @@ public class SceneSettingsTests
     }
 
     [Fact]
+    public void A_set_normal_node_without_a_linked_direction_is_refused_by_name_and_renders_when_it_is_linked_or_unused()
+    {
+        //Arrange
+        using CyclesScene scene = TestScenes.CreateCpuScene();
+        (ShaderNode material, DiffuseBsdfNode diffuse, _) = TestScenes.BuildTyped(scene);
+        SetNormalNode set = material.Add<SetNormalNode>();
+        FilmBuffer unused = scene.Render(Small);
+        CombineXyzNode direction = material.Add<CombineXyzNode>();
+        direction.Z = -1;
+
+        //Act
+        material.Connect(set.NormalOutput, diffuse.NormalInput);
+        Action unlinked = () => scene.Render(Small);
+
+        //Assert
+        unused.Span.ToArray().All(float.IsFinite).Should().BeTrue();
+        CyclesException error = unlinked.Should().Throw<CyclesException>().Which;
+        error.NativeStatus.Should().Be(NativeStatus.Unsupported);
+        error.Message.Should().Contain("a Set Normal node whose Direction input is not linked");
+        material.Connect(direction.VectorOutput, set.DirectionInput);
+        scene.Render(Small).Span.ToArray().All(float.IsFinite).Should().BeTrue();
+    }
+
+    [Fact]
     public void Dispersion_renders_on_the_cpu_backend_exactly_when_the_scale_and_the_transmission_weight_are_both_set_or_linked()
     {
         //Arrange
@@ -625,6 +649,29 @@ public class SceneSettingsTests
         unlimited.Span.SequenceEqual(plain.Span).Should().BeTrue();
         scene.RenderTimeLimit.Should().Be(TimeSpan.Zero);
         negative.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void The_gpu_lock_settings_are_kept_and_do_not_change_a_cpu_render()
+    {
+        //Arrange
+        using CyclesScene scene = TestScenes.CreateCpuScene();
+        TestScenes.BuildTyped(scene);
+        FilmBuffer plain = scene.Render(Small);
+        (GpuLockUse, bool) defaults = (scene.GpuLock, scene.FailWhenGpuIsBusy);
+
+        //Act
+        scene.GpuLock = GpuLockUse.Always;
+        scene.FailWhenGpuIsBusy = true;
+        FilmBuffer locked = scene.Render(Small);
+        Action unknown = () => scene.GpuLock = (GpuLockUse)3;
+
+        //Assert
+        defaults.Should().Be((GpuLockUse.Automatic, false));
+        scene.GpuLock.Should().Be(GpuLockUse.Always);
+        scene.FailWhenGpuIsBusy.Should().BeTrue();
+        locked.Span.SequenceEqual(plain.Span).Should().BeTrue();
+        unknown.Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Fact]

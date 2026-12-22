@@ -98,7 +98,8 @@ extern "C" int cbc_host_capabilities_json(CBCHost handle, char *json, uint64_t c
   "\"bakes of subdivision surfaces diced in pixel space (a bake has no render camera to measure pixels in)\"," \
   "\"the dlss denoiser\",\"a denoiser upscale factor other than 1\"," \
   "\"curves and points with a Both displacement shader\"," \
-  "\"area lights with an axis of infinities (an axis with no zero component whose length underflows to zero)\""
+  "\"area lights with an axis of infinities (an axis with no zero component whose length underflows to zero)\"," \
+  "\"a Set Normal node whose Direction input is not linked\""
     // maxImageDimension (PROVISIONAL, per backend): the largest image side the backend's device takes for an image loaded
     // whole (cbc_host_image_create; a tiled image is loaded in tiles through Cycles' texture cache). Cycles' CPU kernels
     // compute twice the side in int for the Mirror extension (wrap_mirror, kernel/util/image.h), so the host refuses a
@@ -131,7 +132,7 @@ extern "C" int cbc_host_capabilities_json(CBCHost handle, char *json, uint64_t c
            "\"denoising_specular_albedo\",\"denoising_roughness\",\"denoising_depth\",\"denoising_backward_motion\",\"denoising_specular_motion\",\"volume_majorant\",\"volume_majorant_sample_count\",\"volume_direct\",\"volume_indirect\"],\"lightGroups\":true,"
            "\"renderTimeRejections\":[" CBC_HOST_REJECTIONS ","
            "\"custom (OSL) cameras\",\"path guiding (the integrator's use_guiding) and its passes\","
-           "\"a Radial Tiling node with at most two sides and a roundness strictly between 0 and 1\",\"a Set Normal node whose Direction input is not linked\",\"scenes whose device data does not fit the GPU (there is no host-memory fallback)\","
+           "\"a Radial Tiling node with at most two sides and a roundness strictly between 0 and 1\",\"a number that is not finite, or too large for an integer, converted to an integer (Cycles has no defined result there)\",\"scenes whose device data does not fit the GPU (there is no host-memory fallback)\","
            "\"BVH time steps\",\"volume velocity motion blur\",\"sparse images\","
            "\"area lights whose axis length underflows to zero with a spread of zero, in a scene with a heterogeneous volume or volume ray marching, with an emission shader that is not constant, as a shadow-caustics light, or with a diffuse, glossy or transmission pass at a surface whose closures give no number for that light\",\"area lights with one axis whose length overflows and one whose length underflows to zero, and area lights whose axis length overflows as a shadow-caustics light or, when not normalized, under a light tree\",\"background light portals whose axis length overflows, rotated portals whose axis length underflows to zero, and portals of zero extent on a background light without an importance map when the world's emission is not constant, the scene has volumes or shadow caustics, or a diffuse, glossy or transmission pass is written at a surface whose closures give no number for that light\","
            "\"texture, colour and utility shader nodes on Adreno 650 GPUs\",\"ambient occlusion shader nodes and ambient occlusion shadow rays on Adreno 650 GPUs\","

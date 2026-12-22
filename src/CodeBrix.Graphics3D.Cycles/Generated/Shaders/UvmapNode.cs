@@ -38,11 +38,6 @@ public sealed partial class UvmapNode : ShaderGraphNode
     public bool FromDupli { get => GetBool("from_dupli"); set => SetBool("from_dupli", value); }
 
     /// <summary>
-    /// Gets the <c>from dupli</c> input socket (boolean), the target of a graph link.
-    /// </summary>
-    public ShaderInput FromDupliInput => new(this, "from dupli");
-
-    /// <summary>
     /// Gets the <c>UV</c> output socket (point), the source of a graph link.
     /// </summary>
     public ShaderOutput UvOutput => new(this, "UV");

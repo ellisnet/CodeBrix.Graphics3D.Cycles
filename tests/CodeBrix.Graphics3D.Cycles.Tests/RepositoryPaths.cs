@@ -4,6 +4,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 namespace CodeBrix.Graphics3D.Cycles.Tests;
 
@@ -58,6 +59,26 @@ internal static class RepositoryPaths
         }
     }
 
+    internal const string WebGpuPackageId = "CodeBrix.WebGpu.Native.MitLicenseForever";
+
+    // The version of the WebGPU runtime package the library's project file pins: the only one the tests run with
+    // (tools/webgpu_package.py reads the same line).
+    internal static string WebGpuPackageVersion { get; } = Root == null ? null : Regex.Match(
+        File.ReadAllText(Path.Combine(Root, "src", "CodeBrix.Graphics3D.Cycles", "CodeBrix.Graphics3D.Cycles.csproj")),
+        "Include=\"" + Regex.Escape(WebGpuPackageId) + "\" Version=\"\\[?([^\"\\]]+)").Groups[1].Value;
+
+    // The WebGPU package version a native build tree was configured with, or null when the library is not in a CMake
+    // build tree (<tree>/lib or <tree>/bin below its CMakeCache.txt) or the tree does not name the package.
+    internal static string BuiltWebGpuPackageVersion(string hostLibrary)
+    {
+        string cache = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(hostLibrary)) ?? "", "CMakeCache.txt");
+        if (!File.Exists(cache)) return null;
+        Match match = Regex.Match(File.ReadAllText(cache),
+            "^CODEBRIX_WEBGPU_PACKAGE(:\\w+)?=.*" + Regex.Escape(WebGpuPackageId) + "[\\\\/]([^\\\\/\\s]+)",
+            RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        return match.Success ? match.Groups[2].Value : null;
+    }
+
     // The staged Windows payload has no WebGPU runtime (it ships in the CodeBrix.WebGpu.Native
     // package); when the tests use that payload, this is the runtime from the NuGet cache (or
     // CODEBRIX_WEBGPU_PACKAGE), loaded before the host so the host's import resolves to it.
@@ -70,7 +91,10 @@ internal static class RepositoryPaths
             string package = Environment.GetEnvironmentVariable("CODEBRIX_WEBGPU_PACKAGE");
             if (string.IsNullOrEmpty(package))
                 package = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages",
-                    "codebrix.webgpu.native.mitlicenseforever", "1.0.300.210");
+                    WebGpuPackageId.ToLowerInvariant(), WebGpuPackageVersion);
+            string manifest = Path.Combine(package, WebGpuPackageId.ToLowerInvariant() + ".nuspec");
+            if (File.Exists(manifest) && !File.ReadAllText(manifest).Contains("<version>" + WebGpuPackageVersion + "</version>"))
+                throw new InvalidOperationException(package + " is not " + WebGpuPackageId + " " + WebGpuPackageVersion + ", the only version the tests run with.");
             return Path.Combine(package, "runtimes", WindowsRid, "native", "codebrix_wgpu.dll");
         }
     }

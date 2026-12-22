@@ -58,6 +58,8 @@ public sealed class CyclesScene : IDisposable, IAsyncDisposable
     private BackgroundNode background;
     private SceneAttributesNode sceneAttributes;
     private TimeSpan renderTimeLimit;
+    private GpuLockUse gpuLock;
+    private bool failWhenGpuIsBusy;
     private uint textureLimit;
     private bool useBvhSpatialSplit;
     private uint tileSize;
@@ -88,13 +90,31 @@ public sealed class CyclesScene : IDisposable, IAsyncDisposable
     /// <param name="flags">The host options.</param>
     /// <exception cref="PlatformNotSupportedException">The process is not 64-bit, or the operating system is older than the native library supports.</exception>
     /// <exception cref="NativeFailure">The native host could not be created (for example no usable GPU, status 2 or 3).</exception>
-    public CyclesScene(CyclesBackend backend, uint threads, HostFlags flags) : this(backend switch
+    public CyclesScene(CyclesBackend backend, uint threads, HostFlags flags) : this(backend, threads, flags, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates a scene on the GPU of the caller's choice (provisional), whether or not that GPU drives a display.
+    /// Without one, the scene keeps off a GPU that drives a display when another of its kind does not.
+    /// </summary>
+    /// <param name="backend">The device choice; a GPU can be named only for <see cref="CyclesBackend.Gpu"/>, and not on a Mac with Apple Silicon, which has one.</param>
+    /// <param name="threads">The number of native worker threads (CPU reference backend).</param>
+    /// <param name="flags">The host options.</param>
+    /// <param name="gpus">
+    /// The <see cref="CyclesGpu.Address"/> of the GPU, from <see cref="CyclesGpu.GetGpus"/>; <see langword="null"/> or
+    /// empty for the automatic choice. It is a list so that one scene can be rendered on several GPUs later: more than
+    /// one is refused today. To use two GPUs now, create one scene for each.
+    /// </param>
+    /// <exception cref="PlatformNotSupportedException">The process is not 64-bit, or the operating system is older than the native library supports.</exception>
+    /// <exception cref="NativeFailure">The native host could not be created: more than one GPU is named (status 2), no GPU has the address (status 7), or there is no usable GPU.</exception>
+    public CyclesScene(CyclesBackend backend, uint threads, HostFlags flags, IReadOnlyList<string> gpus) : this(backend switch
     {
         CyclesBackend.CpuReference => Backend.CpuReference,
         CyclesBackend.Gpu => Backend.Gpu,
         CyclesBackend.Cpu => Backend.Cpu,
         _ => throw new ArgumentOutOfRangeException(nameof(backend))
-    }, threads, flags)
+    }, threads, flags, gpus)
     {
     }
 
@@ -118,9 +138,22 @@ public sealed class CyclesScene : IDisposable, IAsyncDisposable
     /// <param name="flags">The host options.</param>
     /// <exception cref="PlatformNotSupportedException">The process is not 64-bit, or the operating system is older than the native library supports.</exception>
     /// <exception cref="NativeFailure">The native host could not be created, or a flag is unknown (status 1).</exception>
-    public CyclesScene(Backend backend, uint threads, HostFlags flags)
+    public CyclesScene(Backend backend, uint threads, HostFlags flags) : this(backend, threads, flags, null)
     {
-        Host = new CyclesHost(backend, threads, flags);
+    }
+
+    /// <summary>
+    /// Creates a scene on an explicit native backend and the GPU of the caller's choice (provisional).
+    /// </summary>
+    /// <param name="backend">The backend; a GPU can be named only for the WebGPU backend.</param>
+    /// <param name="threads">The number of native worker threads (CPU reference backend).</param>
+    /// <param name="flags">The host options.</param>
+    /// <param name="gpus">The <see cref="CyclesGpu.Address"/> of the GPU (one today); <see langword="null"/> or empty for the automatic choice.</param>
+    /// <exception cref="PlatformNotSupportedException">The process is not 64-bit, or the operating system is older than the native library supports.</exception>
+    /// <exception cref="NativeFailure">The native host could not be created, a flag is unknown (status 1), more than one GPU is named (status 2), or no GPU has the address (status 7).</exception>
+    public CyclesScene(Backend backend, uint threads, HostFlags flags, IReadOnlyList<string> gpus)
+    {
+        Host = new CyclesHost(backend, threads, flags, gpus);
         try
         {
             Backend = Host.GetBackend();
@@ -332,6 +365,41 @@ public sealed class CyclesScene : IDisposable, IAsyncDisposable
             ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
             Host.SetRenderTimeLimit(value.TotalSeconds);
             renderTimeLimit = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets on which GPUs this scene's later renders and bakes keep the GPU to themselves (provisional): two Cycles
+    /// renders that do so never run on one GPU at the same time, in one program or in several.
+    /// <see cref="GpuLockUse.Automatic"/>, the default, does it on AMD's first GCN generation, whose renders sometimes fail
+    /// while something else uses the card. A render that has to wait raises one <see cref="RenderEventReceived"/> status
+    /// that starts with "Waiting for the GPU", and cancelling the render ends the wait. The lock keeps Cycles renders
+    /// apart, not other programs: on such a card, render on a GPU that drives no display (<see cref="CyclesGpu"/>).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a <see cref="GpuLockUse"/>.</exception>
+    public GpuLockUse GpuLock
+    {
+        get => ThrowIfDisposed(gpuLock);
+        set
+        {
+            if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown use of the GPU lock.");
+            Host.SetGpuLock(value, failWhenGpuIsBusy);
+            gpuLock = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets whether a render or bake that finds its GPU taken by another Cycles render (<see cref="GpuLock"/>;
+    /// provisional) fails at once with a <see cref="NativeFailure"/> of <see cref="NativeStatus.Busy"/>.
+    /// <see langword="false"/>, the default, waits for the other render.
+    /// </summary>
+    public bool FailWhenGpuIsBusy
+    {
+        get => ThrowIfDisposed(failWhenGpuIsBusy);
+        set
+        {
+            Host.SetGpuLock(gpuLock, value);
+            failWhenGpuIsBusy = value;
         }
     }
 

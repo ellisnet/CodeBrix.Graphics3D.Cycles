@@ -9,6 +9,11 @@ fn volume_rgbe(address:u32)->vec3<f32>{
     let v=vec3<f32>(f32(bits&255u),f32((bits>>8u)&255u),f32((bits>>16u)&255u))*factor;
     return select(v,-v,(vec3<u32>(e)&vec3<u32>(128u,64u,32u))!=vec3<u32>(0u));
 }
+// expf and logf of the pinned kernels, correctly rounded, not the driver's exp and log: 1 - exp(-x) over a thin medium turns
+// a last-bit difference of exp into a large part of the value, and drivers differ there (native/DEVICE.md, item 301).
+fn vl_expf(x:f32)->f32{let e=vp_exp_parts(vec2<f32>(x,0.0));return ldexp(e.x,i32(e.y));}
+fn vl_logf(x:f32)->f32{let l=vp_log_parts(x);return rounded_add(l.x,l.y);}
+fn vl_expf3(v:vec3<f32>)->vec3<f32>{var r=vec3<f32>(0);for(var k=0u;k<3u;k++){r[k]=vl_expf(v[k]);}return r;}
 fn volume_scatter_probability(index:u32,base:u32,sigma:vec3<f32>,transmittance:vec3<f32>)->vec3<f32>{
     let attenuation=vec3<f32>(1)-transmittance;if(state_half(S_path_bounce,index)!=0u){return attenuation;}
     let scattered=volume_rgbe(base+data_word(V_film_pass_volume_scatter_denoised)*4u);
@@ -17,7 +22,7 @@ fn volume_scatter_probability(index:u32,base:u32,sigma:vec3<f32>,transmittance:v
     else{
         let count=heap_float(base+data_word(D_film_pass_volume_majorant_sample_count)*4u);var optical_depth=bitcast<f32>(0x7f7fffffu);
         if(count!=0.0){optical_depth=heap_float(base+data_word(D_film_pass_volume_majorant)*4u)/count;}
-        let scale=max(attenuation.x,max(attenuation.y,attenuation.z))/(1.0-exp(-optical_depth));
+        let scale=max(attenuation.x,max(attenuation.y,attenuation.z))/(1.0-vl_expf(-optical_depth));
         guided=clamp(svm_divide(scattered,total)*scale,vec3<f32>(0),vec3<f32>(1));
     }
     // mix(attenuation, guided, 0.75) in util/math_base.h's order, a + t * (b - a), as vl_scatter_probability (called
@@ -106,7 +111,7 @@ fn vl_volume_emission(index:u32,base:u32,r:SvmResult,distance:f32){
     var emission=r.emission;
     if((r.runtime_flag&SR_EXTINCTION)!=0u){
         let depth=r.transparency*distance;
-        emission*=select(distance*rounded_add3(vec3<f32>(1),-0.5*depth),(vec3<f32>(1)-exp(-depth))/r.transparency,depth>vec3<f32>(1e-5));
+        emission*=select(distance*rounded_add3(vec3<f32>(1),-0.5*depth),(vec3<f32>(1)-vl_expf3(-depth))/r.transparency,depth>vec3<f32>(1e-5));
     }else{emission*=distance;}
     var value=heap_vec3(state_address(S_path_throughput,index,12u))*emission;
     if(all(value==vec3<f32>(0))){return;}
@@ -147,8 +152,6 @@ fn vl_exponential_pdf(x:f32,lambda:vec3<f32>,t:vec2<f32>)->vec3<f32>{
     return svm_divide(lambda*exp(-lambda*clamp(x,t.x,t.y)),attenuation);
 }
 //#if VOLUME_LIGHT
-fn vl_expf(x:f32)->f32{let e=vp_exp_parts(vec2<f32>(x,0.0));return ldexp(e.x,i32(e.y));}
-fn vl_logf(x:f32)->f32{let l=vp_log_parts(x);return rounded_add(l.x,l.y);}
 // volume_scatter_probability_homogeneous: expf(-optical_depth) comes from the caller's exponentials; quotients are
 // correctly rounded. The defensive mix(attenuation, guided, 0.75) is util/math_base.h mix, a + t * (b - a), in that order:
 // a last bit of this probability moves the scatter distance, which grazing light samples and the guiding buffers amplify.
@@ -404,7 +407,7 @@ fn volume_closure_copy(dst:u32,src:u32){for(var word=0u;word<SVM_CLOSURE_BYTES/4
 //#endif
     let throughput=heap_vec3(state_address(S_path_throughput,index,12u));
 //#if !VOLUME_LIGHT
-    let transmittance=exp(-sigma*distance);
+    let transmittance=vl_expf3(-sigma*distance);
 //#endif
     var indirect=throughput;var sampled=false;var sampled_t=0.0;
 //#if FILM_DENOISING
@@ -496,8 +499,9 @@ fn volume_closure_copy(dst:u32,src:u32){for(var word=0u;word<SVM_CLOSURE_BYTES/4
         let probability=volume_scatter_probability(index,base,sigma,transmittance);var random=native_rng_pattern(sample_id,pixel_rng,offset+V_PRNG_VOLUME_SCATTER_DISTANCE,1u).x;
 //#endif
         if(random<probability[channel]){
-            random/=probability[channel];sampled=distance>0.0;
-            let dt=clamp(-log(1.0-random*(1.0-exp(-sigma[channel]*distance)))/sigma[channel],0.0,distance);sampled_t=tmin+dt;
+            // sample_exponential_distribution, rounded as in the pinned kernel (the VOLUME_LIGHT branch above does the same).
+            random=rounded_divide(random,probability[channel]);sampled=distance>0.0;
+            let dt=clamp(-rounded_divide(vl_logf(rounded_add(1.0,-random*(1.0-transmittance[channel]))),sigma[channel]),0.0,distance);sampled_t=tmin+dt;
             let attenuation=exp(-sigma*dt);let distance_pdf=svm_divide(sigma*attenuation,vec3<f32>(1)-transmittance);
             let pdf=dot(distance_pdf*probability,channel_pdf);indirect*=svm_divide(scatter*attenuation,vec3<f32>(pdf));
         }else{let pdf=dot(vec3<f32>(1)-probability,channel_pdf);indirect*=svm_divide(transmittance,vec3<f32>(pdf));}
@@ -535,13 +539,9 @@ fn volume_closure_copy(dst:u32,src:u32){for(var word=0u;word<SVM_CLOSURE_BYTES/4
     var random=native_rng_pattern(state_word(S_path_sample,index),state_word(S_path_rng_pixel,index),state_half(S_path_rng_offset,index)+V_PRNG_VOLUME_PHASE,2u).xy;
 //#endif
     var selected=0u;var sum=svm_closure_read(r,0u).sample_weight;
-//#if VOLUME_HETEROGENEOUS else     for(var i=1u;i<r.count;i++){let weight=svm_closure_read(r,i).sample_weight;sum+=weight;let threshold=weight/sum;
     // volume_shader_phase_pick: the three quotients correctly rounded (the rescaled number is the phase sample's).
     for(var i=1u;i<r.count;i++){let weight=svm_closure_read(r,i).sample_weight;sum+=weight;let threshold=rounded_divide(weight,sum);
-//#endif
-//#if VOLUME_HETEROGENEOUS else         if(random.x<threshold){selected=i;random.x/=threshold;}else{random.x=(random.x-threshold)/(1.0-threshold);}}
         if(random.x<threshold){selected=i;random.x=rounded_divide(random.x,threshold);}else{random.x=rounded_divide(random.x-threshold,1.0-threshold);}}
-//#endif
 //#if VOLUME_PHASES else     let g=svm_closure_read(r,selected).roughness;let phase=volume_phase(direction,g,random);
     let closure=svm_closure_read(r,selected);let g=vp_get_g(closure);var phase:vec4<f32>;
     if(closure.kind==CLOSURE_VOLUME_HENYEY_GREENSTEIN_ID){phase=volume_phase(direction,closure.roughness,random);}else{phase=vp_phase_sample(direction,closure,random);}
@@ -599,13 +599,9 @@ fn volume_closure_copy(dst:u32,src:u32){for(var word=0u;word<SVM_CLOSURE_BYTES/4
     var random=native_rng_pattern(state_word(S_path_sample,index),state_word(S_path_rng_pixel,index),state_half(S_path_rng_offset,index)+V_PRNG_VOLUME_PHASE,2u).xy;
 //#endif
     var selected=0u;var sum=svm_closure_read(r,0u).sample_weight;
-//#if VOLUME_HETEROGENEOUS else     for(var i=1u;i<r.count;i++){let weight=svm_closure_read(r,i).sample_weight;sum+=weight;let threshold=weight/sum;
     // volume_shader_phase_pick: the three quotients correctly rounded (the rescaled number is the phase sample's).
     for(var i=1u;i<r.count;i++){let weight=svm_closure_read(r,i).sample_weight;sum+=weight;let threshold=rounded_divide(weight,sum);
-//#endif
-//#if VOLUME_HETEROGENEOUS else         if(random.x<threshold){selected=i;random.x/=threshold;}else{random.x=(random.x-threshold)/(1.0-threshold);}}
         if(random.x<threshold){selected=i;random.x=rounded_divide(random.x,threshold);}else{random.x=rounded_divide(random.x-threshold,1.0-threshold);}}
-//#endif
     let closure=svm_closure_read(r,selected);
 //#if VOLUME_PHASES else     let g=closure.roughness;let phase=volume_phase(direction,closure.roughness,random);
     let g=vp_get_g(closure);var phase:vec4<f32>;

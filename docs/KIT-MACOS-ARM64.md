@@ -95,7 +95,7 @@ The recorder's two confirmations (part B, steps 2 and 4) and the rest of this ki
 
 1. **Branch.** Work on a branch made from the commit of `main` that contains this document, never on `main`. Record that
    commit's hash as the **base commit**. `git status --porcelain` prints nothing before the first step.
-2. **The mandatory test rules** at the top of [TESTING-MACOS-ARM64.md](TESTING-MACOS-ARM64.md) apply: .NET SDK 11.0.100
+2. **The mandatory test rules** at the top of [TESTING-MACOS-ARM64.md](TESTING-MACOS-ARM64.md) apply: .NET SDK 11.0.10x
    only (projects keep targeting `net10.0`), 0 warnings, the WebGPU runtime only from its package at the pinned version.
    Never `sudo`; install nothing the maintainer has not already installed; a missing tool is reported, not installed.
 3. **The pinned source is never edited by hand.** Nothing under `third_party/cycles/` changes. A compile error in a pinned

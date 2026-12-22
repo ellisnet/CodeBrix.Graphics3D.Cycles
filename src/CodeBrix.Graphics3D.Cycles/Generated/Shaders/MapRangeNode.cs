@@ -98,11 +98,6 @@ public sealed partial class MapRangeNode : ShaderGraphNode
     public ShaderInput StepsInput => new(this, "Steps");
 
     /// <summary>
-    /// Gets the <c>Clamp</c> input socket (boolean), the target of a graph link.
-    /// </summary>
-    public ShaderInput ClampInput => new(this, "Clamp");
-
-    /// <summary>
     /// Gets the <c>Result</c> output socket (float), the source of a graph link.
     /// </summary>
     public ShaderOutput ResultOutput => new(this, "Result");

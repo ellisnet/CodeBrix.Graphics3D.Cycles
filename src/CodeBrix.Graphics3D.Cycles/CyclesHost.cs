@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 using CodeBrix.Graphics3D.Cycles.Internal;
@@ -64,12 +65,32 @@ public sealed unsafe class CyclesHost : IDisposable
     /// <param name="flags">The host options.</param>
     /// <exception cref="PlatformNotSupportedException">The process is not 64-bit, or the operating system is older than the native library supports.</exception>
     /// <exception cref="NativeFailure">The native host could not be created, or a flag is unknown (status 1).</exception>
-    public CyclesHost(Backend backend, uint threads, HostFlags flags)
+    public CyclesHost(Backend backend, uint threads, HostFlags flags) : this(backend, threads, flags, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates a native scene host on the GPU of the caller's choice (provisional), whether or not that GPU drives a
+    /// display. Without one, the host keeps off a GPU that drives a display when another of its kind does not.
+    /// </summary>
+    /// <param name="backend">The device the host renders with; a GPU can be named only for the WebGPU backend.</param>
+    /// <param name="threads">The number of native worker threads (CPU reference backend).</param>
+    /// <param name="flags">The host options.</param>
+    /// <param name="gpus">
+    /// The <see cref="CyclesGpu.Address"/> of the GPU; <see langword="null"/> or empty for the automatic choice. It is a
+    /// list so that one scene can be rendered on several GPUs later: more than one is refused today. To use two GPUs now,
+    /// create one host for each.
+    /// </param>
+    /// <exception cref="PlatformNotSupportedException">The process is not 64-bit, or the operating system is older than the native library supports.</exception>
+    /// <exception cref="NativeFailure">The native host could not be created, a flag is unknown (status 1), more than one GPU is named (status 2), or no GPU has the address (status 7).</exception>
+    public CyclesHost(Backend backend, uint threads, HostFlags flags, IReadOnlyList<string> gpus)
     {
         if (IntPtr.Size != 8) throw new PlatformNotSupportedException("This experimental build requires a 64-bit process.");
         EnsureSupportedOperatingSystem();
         Native.HostConfig config = new() { Size = (uint)sizeof(Native.HostConfig), Abi = 1, Backend = (uint)backend, Threads = threads, Flags = (uint)flags };
-        Check(Native.Create(ref config, out ulong value));
+        ulong value;
+        if (gpus == null || gpus.Count == 0) Check(Native.Create(ref config, out value));
+        else fixed (byte* names = Encoding.UTF8.GetBytes(string.Join(',', gpus) + '\0')) Check(Native.CreateOnGpus(ref config, names, out value));
         lifetime = new Lifetime(value);
     }
 
@@ -572,6 +593,14 @@ public sealed unsafe class CyclesHost : IDisposable
     public void SetRenderTimeLimit(double seconds) => Finish(Native.RenderTimeLimit(Handle, seconds));
 
     /// <summary>
+    /// Sets on which GPUs this host's later renders and bakes keep the GPU to themselves among all Cycles renders of this
+    /// computer that do the same (provisional), and what they do when another render has it.
+    /// </summary>
+    /// <param name="use">On which GPUs; <see cref="GpuLockUse.Automatic"/> is the default.</param>
+    /// <param name="failWhenBusy"><see langword="true"/>: fail at once with <see cref="NativeStatus.Busy"/>; <see langword="false"/>, the default: wait, which <see cref="Cancel"/> ends.</param>
+    public void SetGpuLock(GpuLockUse use, bool failWhenBusy = false) => Finish(Native.GpuLock(Handle, (uint)use, failWhenBusy ? 1u : 0u));
+
+    /// <summary>
     /// Sets Cycles' texture limit (provisional): an image whose larger side exceeds <paramref name="maxSize"/> is reduced
     /// when a render or bake loads it, on the host and before any device sees it, by halving until that side fits (a box
     /// filter). It applies to caller images and to Cycles' own (the Sky Texture's), and brings an image within Metal's
@@ -851,6 +880,13 @@ public sealed unsafe class CyclesHost : IDisposable
     /// <returns>The JSON list.</returns>
     /// <exception cref="NativeFailure">No render has succeeded since the last render started (status 5).</exception>
     public string RenderPassesJson() => ReadJson(Handle, Native.RenderPasses, lifetime);
+
+    // The GPUs a WebGPU host can render on (cbc_host_gpus_json); CyclesGpu.GetGpus parses it.
+    internal static string GpusJson()
+    {
+        EnsureSupportedOperatingSystem();
+        return ReadJson(0, static (ulong _, byte* json, ulong capacity, out ulong required) => Native.Gpus(json, capacity, out required), null);
+    }
 
     private delegate int JsonReader(ulong host, byte* json, ulong capacity, out ulong required);
 

@@ -187,6 +187,13 @@ CyclesScene : IDisposable, IAsyncDisposable                     (sealed)
                                every sample, otherwise a render stops after
                                the limit with the samples done by then (such
                                a film is not reproducible)
+    GpuLockUse GpuLock         (provisional) on which GPUs renders keep the GPU
+                               to themselves among Cycles renders; Automatic
+                               (default): on the AMD cards that need it (see
+                               ONE RENDER ON A GPU AT A TIME)
+    bool FailWhenGpuIsBusy     (provisional) true: a render that finds the GPU
+                               taken fails with NativeStatus.Busy; false
+                               (default): it waits
     uint TextureLimit          (provisional) Cycles' texture limit: an image
                                whose larger side exceeds it is halved when a
                                render loads it, until it fits; 0 (default)
@@ -471,7 +478,7 @@ Transform3x4(M11..M34)    readonly record struct; Cycles 3x4 row-major,
 
 CyclesException : Exception
     NativeStatus NativeStatus  Invalid, Unsupported, Failed, Cancelled,
-                               NotReady, SmallBuffer
+                               NotReady, SmallBuffer, NotFound, Busy
 NativeFailure : CyclesException   (sealed; what every failing native call throws)
     int Status                 the same status as an integer
 
@@ -580,6 +587,8 @@ CyclesHost : IDisposable  (root namespace; by name, throws NativeFailure)
                                tileSize 0 is 64 (see TILED IMAGES)
     void Render(uint w, uint h, uint samples, Span<float> rgba)
     void SetRenderTimeLimit(double seconds)   0 = every sample
+    void SetGpuLock(GpuLockUse use, bool failWhenBusy = false)
+                               (provisional) see ONE RENDER ON A GPU AT A TIME
     void SetTextureLimit(uint maxSize)        (provisional) see TEXTURE LIMIT;
                                NativeStatus.NotReady for a change after a
                                render has loaded images
@@ -726,6 +735,42 @@ CyclesBackend.Gpu resolves by platform:
 
 Which GPU backend renders is visible through scene.Backend and
 GetCapabilities(); write backend-neutral code against CyclesBackend.
+
+SEVERAL GPUS IN ONE MACHINE (PROVISIONAL). A WebGPU scene that names no GPU
+uses a discrete GPU before an integrated one, and among those one that drives no
+display before one that does, so that a long render keeps off the GPU the
+desktop is using. To choose the GPU yourself, pass its address. Any GPU can be
+chosen, one that drives a display too:
+
+    foreach (CyclesGpu gpu in CyclesGpu.GetGpus())
+        Console.WriteLine($"{gpu}  display: {gpu.DrivesDisplay}  automatic: {gpu.IsAutomaticChoice}");
+
+    using CyclesScene scene = new(CyclesBackend.Gpu, 1, HostFlags.None, ["0000:02:00.0"]);
+
+CyclesGpu: Address (the PCI address; null on a machine whose GPU has none, such
+as a phone), Name, Driver, IsDiscrete, DrivesDisplay (null: not known),
+Displays, IsAutomaticChoice. An address no GPU has throws a NativeFailure with
+status 7 whose message lists the GPUs. The environment variable
+CODEBRIX_CYCLES_GPU=0000:02:00.0 does the same for a scene that names no GPU.
+GetCapabilities().Json states the GPU in use (host.deviceReport.webgpu.gpu).
+One scene renders on one GPU: a list of two throws (status 2). To use two GPUs,
+create one scene for each and give each its own frames; every scene keeps its
+own copy of its data in its GPU's memory.
+
+ONE RENDER ON A GPU AT A TIME (PROVISIONAL). On AMD's first GCN generation
+(Radeon HD 7700 to 7900 and FirePro cards of that time) a render sometimes fails
+while anything else uses the same card. There, Cycles renders and bakes on one
+card take turns, across all scenes and programs; other GPUs are shared as usual.
+
+    scene.GpuLock = GpuLockUse.Automatic;   // the default; Always: every GPU, Never: none
+    scene.FailWhenGpuIsBusy = false;        // the default: wait for the other render
+
+While a render waits it raises one RenderEventReceived status event that starts
+with "Waiting for the GPU", and cancelling the render ends the wait.
+FailWhenGpuIsBusy = true throws a NativeFailure with NativeStatus.Busy instead.
+CODEBRIX_CYCLES_GPU_LOCK=auto, always or never does the same for a scene that
+sets neither property. The lock cannot keep other programs off the card (the
+desktop, a browser): with such a card, render on one that drives no display.
 
 INTEL MACS (osx-x64). Supported with Intel graphics (validated on an Intel UHD
 Graphics 630). AMD Radeon GPUs in Intel Macs (and AMD eGPUs) are NOT SUPPORTED
@@ -957,10 +1002,10 @@ Shader graphs: a link between different value types (a colour into a float
 input, a float into a colour or vector input, a value into a shader input)
 gets Cycles' own conversion node, as in Blender; the Convert*Node classes do
 the same explicitly. A shader output links only into a shader input. A Boolean
-input (MapRangeNode.ClampInput, UvmapNode.FromDupliInput) cannot be linked:
-Cycles has no conversion to a Boolean socket, so Connect throws NativeFailure
-(NativeStatus.Unsupported, "A Boolean input cannot be linked ..."); set the
-node's property (Clamp, FromDupli) instead.
+input (Clamp of the MapRangeNode, FromDupli of the UvmapNode) cannot be linked:
+Cycles has no conversion to a Boolean socket, so the node class offers only the
+property to set; CyclesHost.Connect to such a socket throws NativeFailure
+(NativeStatus.Unsupported, "A Boolean input cannot be linked ...").
 Displacement: ShaderNode.DisplacementMethod Bump, True or Both, with a
 DisplacementNode or VectorDisplacementNode into OutputNode.DisplacementInput;
 BumpNode for bump mapping inside a graph. Both is for meshes: curves and points
@@ -1541,6 +1586,14 @@ not work.
     // version, config file name, display, view, look, source), IsFallback,
     // FallbackReason
 
+COLOUR PROFILE OF THE RESULT. An image without an ICC profile is read as sRGB.
+CodeBrix.Imaging therefore leaves an sRGB result without one, attaches a Display
+P3 profile to a result for a Display P3 display, and cannot describe any other
+display (OutputEncoding is DisplayEncoding.Other, for example Rec.1886 or
+Rec.2100): give such a request the profile of your display in
+ViewTransformOptions.IccProfile (AgxOptions has it too), or viewers will show
+the image as if it were sRGB.
+
 POLICY. ExternalProviderPolicy.PreferExternal falls back to the built-in AgX
 (built from the AgxOptions you pass) when the provider is not registered, is
 unavailable (no native host, or one built before the colour functions) or
@@ -2080,11 +2133,12 @@ Every backend:
   - a denoiser upscale factor other than 1
   - curves and points with a Both displacement shader
   - area lights with an axis of infinities (an axis with no zero component whose length underflows to zero)
+  - a Set Normal node whose Direction input is not linked
 The WebGPU backend:
   - custom (OSL) cameras
   - path guiding (the integrator's use_guiding) and its passes
   - a Radial Tiling node with at most two sides and a roundness strictly between 0 and 1
-  - a Set Normal node whose Direction input is not linked
+  - a number that is not finite, or too large for an integer, converted to an integer (Cycles has no defined result there)
   - scenes whose device data does not fit the GPU (there is no host-memory fallback)
   - BVH time steps
   - volume velocity motion blur
@@ -2122,7 +2176,9 @@ a negative value is a limit of 0. A Both displacement shader
 (DisplacementMethod Both with OutputNode.DisplacementInput linked) on curves or
 points makes Cycles' own kernels read values they never set, so that scene has
 no defined result on any backend; give curves and points a shader with
-DisplacementMethod Bump or True. The Radial Tiling case is binary32 rounding
+DisplacementMethod Bump or True. A Set Normal node without a link into
+Direction has no defined result either: Cycles' own kernels read past the end of
+their stack for it; link the input (a CombineXyzNode gives a constant). The Radial Tiling case is binary32 rounding
 residue in Cycles' CPU kernels that Cycles' Metal device does not reproduce
 either; when Sides or Roundness is linked, the render fails at run time with an
 unsupported-parameter error instead. A Set Normal node whose Direction input

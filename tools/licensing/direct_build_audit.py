@@ -10,14 +10,16 @@ changing a binary. Android inspection uses readelf, never the host ELF loader.
 import argparse
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]
-PACKAGE=Path(os.environ.get('CODEBRIX_WEBGPU_PACKAGE',str(Path.home()/'.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.300.210'))).resolve()
+sys.path.insert(0,str(ROOT/'tools'))
+import webgpu_package
+PACKAGE=webgpu_package.package().resolve()
 NDK=(Path.home()/'Android/Sdk/ndk/29.0.14206865').resolve()
 
 

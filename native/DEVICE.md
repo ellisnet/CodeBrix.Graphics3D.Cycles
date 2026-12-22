@@ -2030,8 +2030,8 @@ Pi) run the device-gate exchanges as a two-visit hand-off with that machine,
 `native/tools/reference_exchange_handoff.py` (`device-dump`, `linux-reference`,
 `device-import`, `linux-judge`; docs/TESTING-WINDOWS-ARM64.md, "Device-gate
 exchange with the Linux x64 machine"). Tests use only the
-CodeBrix.WebGpu.Native.MitLicenseForever 1.0.300.210 binaries and the .NET SDK
-11.0.100 (docs/TESTING-*.md, "MANDATORY TEST RULES").
+CodeBrix.WebGpu.Native.MitLicenseForever 1.0.341.200 binaries and the .NET SDK
+11.0.10x (docs/TESTING-*.md, "MANDATORY TEST RULES").
 
 ## Exact traversal and intersection arithmetic (2026-10-20)
 
@@ -3780,7 +3780,8 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     Bump height: the bump copies of a Tangent node all hold the same value, since it ignores the bump offset, so a NaN height
     gives a NaN bumped normal on both sides) then reaches a closure's `safe_normalize_fallback(N, sd->N)`, whose `t != 0` is
     true for a NaN length on the CPU, which keeps the NaN normal (that closure then gives no light: `cosNO > 0` is false and the
-    sampled direction is NaN). FACT: the device's float `!=` was false for NaN on this driver, so it fell back to `sd->N` and
+    sampled direction is NaN). FACT: the device's float `!=` was false for NaN (the
+    SPIR-V of the WebGPU runtime, not the driver: item 210), so it fell back to `sd->N` and
     shaded those points (`tangent-node-bump`: 87 practical values, up to 0.0886; a probe with the Tangent output as the
     diffuse normal and no Bump node: 69; dropping every nonfinite-normal closure on the device changed neither film, and an
     error raised on one never fired, so no NaN normal reached the device's closures). The closure normal tests
@@ -4465,7 +4466,11 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     the forward pdf of a lamp hit from inside (`wavefront_light_eval.wgsl` `point_forward_pdf`: the driver's dot in
     `pdf_cos_hemisphere`), which no check amplifies.
 210. **Float `!=` tests and a NaN operand: the Tangent node's NaN followed further; the general case OPEN.** FACT (item 150):
-    on the Linux reference driver a WGSL `a != b` is false when an operand is NaN, where the pinned C++ is true, so a device
+    on Vulkan a WGSL `a != b` is false when an operand is NaN, where the pinned C++ is true. Cause, FACT (by reading): not a
+    driver. naga 29.0.3, the runtime's shader compiler, writes the ordered `OpFOrdNotEqual` for it in SPIR-V
+    (`back/spv/block.rs`), which is false for a NaN on every conforming driver; its MSL and HLSL output is `!=`. CodeBrix.WebGpu
+    has the unordered instruction since its patch 0014; the runtime package this device pins does not have it yet, so the
+    tests on the bits below stay. So a device
     test written `x != 0.0` takes the other branch on a NaN whether the pinned test is `x != 0.0f` or `x == 0.0f` with
     its branches the other way round. The pinned kernel does not stop at a NaN: it carries it to the sample's
     contribution, which the film write clears, so a NaN on the CPU is a sample without light, and a device that skips the
@@ -4485,7 +4490,7 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     because no input that reaches them with a NaN is known beyond the Tangent node's and an arithmetic node's own
     overflow, and each changed test alters the text of every scene that compiles it; and the device's own NaN checks
     written `x != x` (`wavefront_mnee.wgsl` `mn_atan_tan`, `wavefront_trig.wgsl` `trig_atan2`), which by the fact above
-    cannot fire on this driver (INFERENCE: not measured).
+    cannot fire with that SPIR-V (INFERENCE: not measured).
 211. **An emission that reads a Bump node's output (item 188 f): RESOLVED (the device follows the pinned kernel).** FACT
     (the pinned source): the kernel evaluates a shader with a node feature mask (`kernel/features.h`), and only the
     surface, shadow and displacement masks hold the BUMP and BUMP_STATE node features. The evaluations without them are
@@ -4681,7 +4686,7 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     scene without such a node keeps its text. Gate: `glass_svm` (typed programs on both sides of the cutoff, film IORs
     from the floor up, GGX and multiscatter GGX, sharp and rough, both sides of the surface, anisotropic, caustics
     off; its former rejection case now puts the thin-film table out of bounds, error 512) and `bsdf_svm` (the Beckmann
-    glass). Scenes `bsdf/glass-thin-film` and `bsdf/glass-thin-film-linked`.
+    glass); two graphs of the glass fixture (GGX, multiscatter GGX) in the svm, bounce and render kinds of `glass_gate.py`. Scenes `bsdf/glass-thin-film` and `bsdf/glass-thin-film-linked`.
 233. **An area light whose axis length OVERFLOWS: RESOLVED (the pinned arithmetic with the zero axis of infinite length);
     three combinations refused by name.** FACT (pinned source, `scene/light.cpp` `AreaLight::copy_to_kernel`,
     `kernel/light/area.h`, `util/math_intersect.h`; CPU films of 32 probe scenes with a size of 1e30, rendered twice: no
@@ -4830,7 +4835,10 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     the Tangent node's radial tangent as the lobe's frame a few values in tens of thousands stay past the criterion,
     with or without a rotation, in both directions, while the same lobe with a constant tangent and a linked Rotation
     is perfect, and so is the isotropic lobe. INFERENCE, not established: where the radial tangent is nearly parallel
-    to the normal the frame `normalize(cross(N, T))` amplifies a last-bit difference of the tangent.
+    to the normal the frame `normalize(cross(N, T))` amplifies a last-bit difference of the tangent. FACT (AMD FirePro D500,
+    RADV, Mesa 25.0.7): four scratch scenes of the same kind (Glossy and Glass with the radial tangent, a constant tangent,
+    the isotropic lobe; 96 x 72, 32 samples) pass there, the worst value at 0.007 of the limit, so what is left on the Intel
+    GPU is not in the shader's arithmetic alone.
 238. **A background light portal with an axis of zero length: RESOLVED for the NaN axis (item 148); the cases below
     refused by name.** FACT (pinned source, `scene/light.cpp` `AreaLight::copy_to_kernel` and `Light::has_contribution`,
     `kernel/light/background.h`, `kernel/light/area.h` `area_light_rect_sample`, `util/math_intersect.h`
@@ -4865,6 +4873,8 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     fixed, because they are for inherently invalid scenes. The criterion: the light's or the portal's own geometry
     makes the pinned kernel compute a NaN or an infinity, so the result is an accident of how a NaN propagates
     through the arithmetic and not something Cycles was written to produce. They are permanent refusals, not gaps.
+    On 2026-12-21 the maintainer confirmed that the determination on the light passes of a NaN light direction, made for
+    the lamp (error bit 131072, item 239), covers the portal (error bit 262144) as the same mechanism.
 239. **An area light with an axis of zero length and a spread of zero: the NaN direction through the closures; RESOLVED
     (item 148) except for the cases below, refused by name.** FACT (pinned source, `kernel/light/area.h`,
     `kernel/closure/*.h`, `kernel/integrator/shade_surface.h`, `kernel/bvh/util.h`, `kernel/film/light_passes.h`; the
@@ -4917,15 +4927,38 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     through the arithmetic and not something Cycles was written to produce. They are permanent refusals, not gaps.
     The render-time refusal of the light pass that is not finite on the CPU (the pinned film itself holds a NaN
     there) stays as well, by the maintainer's ruling of 2026-11-20: the device does not write a NaN into a film.
-240. **The spread normalization of the default spread is a subnormal number that the device reads as zero; OPEN (not
-    visible in a film).** FACT (pinned source): `AreaLight::copy_to_kernel` stores `normalize_spread = 1.0f /
-    (tan_half_spread - half_spread)` with `tan_half_spread` FLT_MAX for a spread of pi, the subnormal 0x00200000, and
-    `area_light_eval` tests `normalize_spread > 0`: the CPU clamps the light to the spread circle (infinite, so the whole
-    light), multiplies `eval_fac` by `(FLT_MAX - tan_a) * normalize_spread` (0.99999994 for every direction a film can
-    resolve) and runs the coordinate test of `area_light_sample`. FACT (films of item 233's probes on the Intel device):
-    a WGSL `normalization>0.0` on that value is false, so `area_evaluate` (`wavefront_emitters.wgsl`) skips the three for
-    an ordinary light. INFERENCE: the difference is one part in 1.7e7 of that light's emission, below every tolerance;
-    no committed scene shows it. The overflowed light, where the clamp decides the pdf, tests the stored bits (item 233).
+240. **The spread normalization of the default spread is a subnormal number; RESOLVED (decided on the stored bits).**
+    FACT (pinned source): `AreaLight::copy_to_kernel` stores `tan_half_spread = spread == M_PI_F ? FLT_MAX :
+    tanf(half_spread)` and `normalize_spread = 1.0f / (tan_half_spread - half_spread)`: for the default spread (pi) the
+    subnormal 0x00200000 (2^-128), and for no other spread (a spread below pi gives a normal number, a spread of zero
+    FLT_MAX). `area_light_eval` and `area_light_sample` (`kernel/light/area.h`) test `klight->area.normalize_spread > 0`,
+    true on the x64 CPU (the oracle's render threads keep subnormal numbers; only Embree's BVH builder sets
+    flush-to-zero, and the oracle traverses BVH2). The CPU then runs `area_light_spread_clamp_light`, which for the
+    default spread keeps the light as it is (`r_spread = t * FLT_MAX` is above every bound, the centre offset is zero)
+    except for a ray origin exactly in the light's plane (`r_spread == 0`: the spread circle); multiplies `eval_fac` by
+    `area_light_spread_attenuation`, `max((tan_half_spread - tan_a) * normalize_spread, 0.0f)` = FLT_MAX * 2^-128 =
+    0.99999994 for every tangent below 2^103 (0 for a direction in the light's plane); and runs the coordinate test of
+    `area_light_sample`. FACT (`emitter_sample` on the Intel device before the change): the device's
+    `normalize_spread > 0.0` read that value as not above zero, so all 657 valid samples of the gate's default-spread
+    light had an `eval_fac` one bit above the CPU's. The device now decides the test on the bits (`area_spread_on`:
+    positive, not zero, not a NaN) and multiplies a subnormal factor as its integer mantissa between the powers of two
+    2^-64 and 2^-85 read at run time (`area_spread_product`, the form of item 233), in `area_region`, `area_evaluate`
+    (the ordinary light and the hit of a light with an axis of zero length) and the caustic light's copy
+    (`mn_area_region`, `mn_area_eval`, `mn_area_sample`). Region LIGHT_AREA: a scene without an area light keeps its
+    text. The ordinary light's coordinate test keeps the device's arithmetic, as for every other spread (the
+    oracle-rounded form of `mn_area_sample` cost about 800 Intel instructions in each light entry). INFERENCE: a
+    contracted or approximate step there moves the bound by about one rounding, and the test decides only for a point
+    1e-6 plus 1e-7 of the length outside the light, which neither sampler produces. Covered by
+    `emitter_sample` (broad lighting build): every valid sample of the default-spread light has the CPU's `eval_fac`
+    bit for bit, and the CPU's own values follow the pinned attenuation for that light and for a spread of 0.8.
+    Films on the Intel device against the x64 CPU film: practical 0 before and after in every scene rendered; strict
+    values fall where the light's own emission and direct light dominate (`starter/glass-and-area-light` 517 and 619 to
+    173 and 215, `lamps/area-degenerate-disk-plane` 285 and 288 to 55 and 56, `mnee/area-caustic` 17 and 17 to 13 and 12)
+    and RISE by 4 to 8 in the two scenes whose lamp emission is a texture (`lamps/lamp-area-uv` 27, 28, 29, 26 to 33, 31,
+    33, 32 over two renders each; `lamps/lamp-area-parametric` 28, 28, 24, 25 to 32, 33, 32, 32), the added ones device
+    values below the CPU's: INFERENCE, a small low error of the device's lamp-shader emission that the missing
+    attenuation used to offset. INFERENCE: on Apple GPUs every binary32 operation reads a subnormal operand as zero (item 29), so the
+    pinned Metal kernels take the other branch there; the judge is the x64 CPU film.
 245. **Nodes that read the geometric normal at a zero-area bake texel: measured node by node; the Raycast and Bevel
     nodes' rays RESOLVED; the others agree with the CPU by measurement.** FACT (item 149): the surface stage follows the
     kernel's NaN or infinite geometric normal at every site of `shade_surface` and of the closures. FACT (pinned source),
@@ -4946,8 +4979,8 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
       hits where the CPU has none (`bake/zero-area-flat-raycast`: 62 texels of the pole sphere's Hit Distance; 38 texels
       of the gate mesh's four triangles placed in the same room; the gate case's own scene ended in the scheduler's
       invalid-data error). Inside `BAKE_ZERO_AREA` the traversal now starts with the test in the form of
-      `wavefront_closest.wgsl` (and no hit for a NaN or an infinite origin y or z, item 149). Outside the region the
-      test is still missing (item 291).
+      `wavefront_closest.wgsl` (and no hit for a NaN or an infinite origin y or z, item 149). Item 291 applies
+      the test in every scene with these nodes.
     FACT (films of the Intel GPU against the x64 CPU, the CPU films finite and repeat-identical; the pole sphere smooth
     and flat, and the four triangles of `bake_gate.py`'s zero-area mesh): Wireframe with and without pixel size, Bevel
     (read out, on a diffuse normal, lit), Ambient Occlusion (global; local and inside), Normal Map (tangent and object
@@ -4956,6 +4989,10 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     after it. Not measured on the device: the Geometry node's other finite outputs, the Texture Coordinate outputs, the
     UV Map node, and lit anisotropic Glossy and Burley subsurface (their CPU films are finite). Gate: `bake_gate.py`
     `zero_area_raytrace_nodes_match_cpu`; scene `bake/zero-area-flat-raycast`.
+    PERMANENT: 21 bakes of nodes at such a texel whose CPU film is itself not finite (Bump when not lit, the True Normal,
+    Incoming and flat Normal outputs, Tangent, the Texture Coordinate Normal and Reflection among them) fail with "Nonfinite bake
+    output" on every backend; on 2026-12-21 the maintainer determined that this will not be fixed, because Cycles itself has no defined
+    result there.
 246. **A bake texel on a zero-area triangle on ARM64 oracles: by reading and by the x64 device only; TO CONFIRM.** FACT:
     two rules of item 149 depend on the oracle's ISA and are selected with `NATIVE_FLOAT3_RECIPROCAL_NORMALIZE`: the sign
     of the NaN (set on x86-64, clear on ARM64) and `ray_offset`'s float-to-int conversion of a NaN or an infinity
@@ -5191,8 +5228,9 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     Cycles' own kernels have no defined result there on any device. The device stopped with "invalid/uninitialized SVM
     stack" (error 8); the census now refuses it before any pipeline: "WebGPU Set Normal node with an unlinked Direction not
     implemented (Cycles reads its shader stack out of bounds there, so the scene has no defined result; link the Direction
-    input)". Refusal test: (a), a Metal render reads the same out-of-bounds elements. Whether the host should refuse it on
-    every backend, as item 87, is the maintainer's question.
+    input)". Refusal test: (a), a Metal render reads the same out-of-bounds elements. The host refuses it too, on every
+    backend and before any device sees the scene, as item 87 (`validate_unavailable` in `native/host/host_scene.inc`: a node
+    the output of a used shader reaches); the device's own refusal stays as the second line.
     PERMANENT: on 2026-11-21 the maintainer made a final determination that this will be permanently refused, because
     all tested platforms produce an undefined result.
 271. **The Radial Tiling node at the origin (an unlinked Vector input): the device differed from the CPU everywhere;
@@ -5256,14 +5294,22 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     entries with splats and motion are 15,490 to 32,245 instructions; the largest built entry measured is
     `prepare_surface_raytrace` of `gsplat/beside-raycast`, 1,094,832 inlined bytes (over the size guard, a warning)
     and 41,066 instructions.
-274. **A splat decision follows the last bit of the ray: splats beside subsurface scattering differ in a few pixels;
-    OPEN.** FACT: the stochastic test hashes the bits of the hit position (item 273), so a ray that differs from the
-    CPU's in one last bit can take the other outcome at a splat, where every other primitive gives the same hit. On
-    identical rays the device's decisions are the CPU's (the point gate). In a scene of splats beside the subsurface
-    methods (the scene `subsurface/node-methods` with a splat cloud; not committed) three pixels of 768 are past the
-    practical criterion by about 1 percent, the same in every repeat, while that scene without splats and every
-    committed splat scene are perfect. INFERENCE, not established: rays that leave the subsurface walk are not
-    bit-identical to the CPU's.
+274. **A splat decision follows the last bit of the ray: splats beside subsurface scattering differed in a few pixels;
+    RESOLVED.** FACT: the stochastic test hashes the bits of the hit position (item 273), so a ray that differs from the
+    CPU's in one last bit can take the other outcome at a splat, where every other primitive gives the same hit. The rays
+    that leave the subsurface walk and the disk differed in that way, because their step lengths and the disk's angle used
+    correctly rounded `logf`, `expf`, `sinf` and `cosf`, and the reference's C library (glibc) returns another last bit for
+    0.73 percent of the inputs of `logf` in (0, 1], 0.06 percent of those of `expf` and 1.3 percent of those of `sinf` and
+    `cosf` in [0, 2 pi]: in `subsurface_gate` 2,050 of 389,120 values had other bits (all within the practical criterion).
+    `ss_host_log` and `ss_host_exp` (`wavefront_subsurface.wgsl`) now follow glibc's algorithm, which is that of the Arm
+    Optimized Routines (`third_party/arm-math-import.json`, MIT), with its binary64 steps in two binary32 parts: against
+    glibc on 100 million inputs `logf` differs for 10 and `expf` for 6, where the correctly rounded values differ for
+    729,520 and 63,271. The disk's angle uses `native_phase_sincos`. In the gate 20 values are left, all denormal
+    throughputs (at most 6.8e-39), and no strict difference. `gsplat/beside-subsurface-walk` and `-burley` (250 splats around
+    the subsurface spheres, 96 x 72, 64 samples; AMD FirePro D500) failed in 73 and 139 pixels before (largest difference
+    0.0149 and 0.0414) and pass now, the worst value at 0.013 of the practical limit; the same scene with diffuse spheres
+    passed before and after. No slowdown was measured. The volume stages keep their correctly rounded functions (items 53
+    and 182: a decision that hangs on a last bit there needs a lamp's surface inside a medium).
 281. **Dispersion (item 187): the gates beyond the first, the scenes and the sizes.** FACT, measured on Linux x64
     (Intel UHD 770, Mesa 25.0.7). No device code changed for this item; the WGSL of item 187 is as it was.
     (a) Gates, all run by `native/tools/dispersion_gate.py` (`--kind` runs one program):
@@ -5312,30 +5358,59 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     maintainer made a final determination that these items will be permanently refused, because they would violate
     the cap of 60,000 instructions on the GPU: a shader evaluation that builds an entry over the compile envelope is
     not restructured to fit. Dispersion costs `mnee_contribute` about 3,700 instructions.
-    (d) OPEN, and older than dispersion: the multiscatter GGX energy compensation is 2 to 4 units in the last place
-    away from the CPU in about 0.3 % of evaluations (the closure gate lists them; `ior` itself is bit-exact). With a
-    fixed IOR a scene's lookups repeat and films show no difference; a dispersive path has its own IOR. One scene
-    showed it: the volume scene with the multiscatter distribution at roughness 0.05 has one path in 12,288 whose
-    contribution differs by 6.7e-4 (one value 1.5 times the practical tolerance; 331,776 samples of the same scene
-    have no other); it is perfect with the GGX distribution, without the medium, smooth, at roughness 0.3 and
-    without dispersion. INFERENCE: in a scattering medium the throughput's last bits move the scatter position, and
-    a very sharp lobe amplifies that. The committed scene uses the GGX distribution.
-286. **Cryptomatte settings without a cryptomatte pass: Cycles writes the slots over the combined pass; OPEN (the maintainer's
-    question).** FACT (pinned `film/data_passes.h`): "if (kernel_data.film.cryptomatte_passes)" writes
+    (d) The multiscatter GGX energy compensation was 2 to 4 units in the last place away from the CPU in about 0.3 % of
+    evaluations: RESOLVED (bit 123 `BSDF_MULTISCATTER_EXACT`). FACT, from replays of the closure gate's capture with one
+    expression changed at a time and a binary32 evaluation of a listed path: the driver contracts the table
+    interpolation of util/lookup_table.h (`return (1.0f - t) * data0 + t * data1;`) into one fused step (on that path the
+    pinned form gives E = 0x3f76a832 and the CPU's energy scale 0x3f84d934, the roughness step fused E = 0x3f76a834 and
+    the device's 0x3f84d932); the quotients of the darkening (`Fss * E_avg / (one_spectrum() - Fss * (1.0f - E_avg))`,
+    `/ bsdf->energy_scale`: SSE divisions, correctly rounded) and of the table coordinates (`ior_to_z_index`,
+    `alpha_to_roughness_index`, with their `sqrtf`) are not correctly rounded on the device, and `dot(wi, bsdf->N)` takes
+    the dpps order. A scene with a multiscatter GGX closure of a Glass, Metallic or Principled BSDF in a shader it
+    references (the SVM census of the referenced shaders, as for the Principled handlers: Cycles' default surface shader
+    is a multiscatter Principled BSDF) now evaluates the table reads, `microfacet_ggx_preserve_energy` (a Glossy BSDF
+    node's too) and `bsdf_microfacet_estimate_albedo`'s coordinates and `mix` in the pinned steps: an ordering barrier
+    before each sum of products, `rounded_divide`, `rounded_sqrt` and `rounded_dot` (wavefront_svm_microfacet.wgsl, the
+    SVM_BSDF_MULTISCATTER_EXACT regions); every other scene keeps its text. `codebrix_cycles_dispersion_svm_gate`: 76
+    strict differences, 154 before, and none left in an energy scale; of its 21 listed evaluations in the compiled
+    graphs 12 are now bit-exact, and the others are the sheen and coat layering, the coat-attenuated emission and one
+    albedo estimate of a back-facing glass (OPEN, outside the energy compensation, as is the F82 tint term of the
+    metallic layer, 60 of the 76). OPEN: the Glossy BSDF node alone does not set the bit. Its default distribution is
+    multiscatter GGX and nearly every scene has one (with it, the module text of all 865 corpus scenes changes), so its
+    energy compensation keeps the driver's rounding where no other multiscatter closure is referenced.
+    OPEN, and not the energy compensation: the volume scene with the multiscatter distribution at roughness 0.05 (the
+    scene of `volumes/dispersion-in-medium` with `multi_ggx`) has one path in 12,288 whose contribution differs by
+    6.7e-4 (one value 1.5 times the practical tolerance; 331,776 samples of the same scene have no other); it is
+    perfect with the GGX distribution, without the medium, smooth, at roughness 0.3 and without dispersion. FACT: with
+    the energy compensation exact the failing value is bit for bit what it was (0.370749444 against the CPU's
+    0.370563626) while 77 other values of the film change in their last bits. The committed scene uses the GGX distribution.
+    Taken on 2026-12-22 with the maintainer's ruling of 2026-12-21. FACT (AMD Tahiti, RADV): the closure gate's strict lines went
+    from 50 to 22, none of them new; the 40 scenes whose modules change pass, twice each, and none has a larger worst value.
+    In the scenes whose count of strict values rises by a few (as in five scenes on the Intel GPU) the sum of the errors falls:
+    values one or two units away cross the strict line while the whole film comes closer. The volume scene with `multi_ggx`
+    is perfect there before and after (worst 0.002 of the bound), so its failing value belongs to the Intel driver. To be
+    measured on the Intel reference device at its next full pass: the size of `mnee_contribute` (53,784 instructions for
+    `mnee/dispersion-rough-caustic` when the change was made).
+286. **Cryptomatte settings without a cryptomatte pass: Cycles writes the slots over the combined pass; not
+    followed.** FACT (pinned `film/data_passes.h`): "if (kernel_data.film.cryptomatte_passes)" writes
     `film_write_cryptomatte_pass(buffer + kernel_data.film.pass_cryptomatte, kernel_data.film.cryptomatte_depth, ...)`, and
     `Film::device_update` (`scene/film.cpp`) sets `pass_cryptomatte` only for a `PASS_CRYPTOMATTE` pass in the film. With
     the film's Cryptomatte Passes set, a depth above 0 and no cryptomatte pass, the CPU writes ids and weights at an offset no
     pass owns: its combined film of such a scene differs from the same scene with Cryptomatte Passes none in 2,441 pixels
     (with depth 0 it is identical). The WebGPU device writes cryptomatte slots only with cryptomatte passes in the film, so
     its combined film is the scene's. No device change: the pinned result follows an offset the scene does not define.
+    PERMANENT: on 2026-12-21 the maintainer determined that this will not be fixed, because Cycles itself has no defined
+    result there: the device keeps the picture without the stray slots.
 287. **The Principled Hair BSDF (Huang) with an index of refraction below 1: the pinned kernels read an uninitialized value;
-    OPEN (the maintainer's question).** FACT (pinned `closure/bsdf_util.h`, `fresnel_dielectric_polarized`): on total
+    not followed.** FACT (pinned `closure/bsdf_util.h`, `fresnel_dielectric_polarized`): on total
     internal reflection `*r_cos_theta_t` is not written, and `bsdf_hair_huang_eval_residual` and the sample
     (`closure/bsdf_principled_hair_huang.h`) pass their uninitialized `cos_theta_t1` to `refract_angle` and go on to the
     visibility tests and the random numbers of the next lobes. With eta above 1 total internal reflection cannot occur at
     the first interface (cos_hi1 > 0); below 1 it does, and the CPU's result depends on that uninitialized value: the
     state gate with eta 0.93 differs in the random number position of 2,856 to 2,930 evaluations per curve shape, the
     image by up to 0.15. With eta from 1 to 2.1 the same scene is perfect.
+    PERMANENT: on 2026-12-21 the maintainer determined that this will not be fixed, because Cycles itself has no defined
+    result there (the value it reads was never set). The scene renders; only such a hair differs.
 288. **A transparent shadow hit limit above 4095: RESOLVED up to 65534; above it refused by name.** FACT (pinned
     source): the limit is a plain int socket (`scene/integrator.cpp` `transparent_max_bounce`, copied unclamped into the
     kernel data). `intersect_shadow.h` `integrate_shadow_max_transparent_hits` returns `max(transparent_max_bounce -
@@ -5357,6 +5432,8 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     just below them, so the counter passes 4095 and reaches 65534; hit counts from 4096 to 65535 in `packed_num_hits` before
     the shade stage; a limit of -3, item 289); `shadow_gate` refuses 65535 and -2147418114. Scene:
     `curves-b/shadow-limit-wide` (a limit of 5000 through curves and a transparent sphere).
+    PERMANENT: on 2026-12-21 the maintainer determined that this will not be fixed, because Cycles itself has no defined
+    result there: its own counters overflow at those limits.
 289. **A negative transparent shadow hit limit: RESOLVED; below -2147418113 refused by name.** FACT (pinned source): every
     kernel read of the limit compares a count of at least 1 against it (`path_state.h` `path_state_next`, `shade_light.h`,
     `intersect_dedicated_light.h`) or takes `max(transparent_max_bounce - transparent_bounce, 0)` (`intersect_shadow.h`), so a
@@ -5366,14 +5443,34 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     Without transparent shadows a negative limit was not refused and the main path compared it unsigned (it never ended a
     path on it); the same copy corrects that. Below INT_MIN + 65535 the subtraction overflows an int for a 16-bit
     `transparent_bounce` (undefined in C++): refused with item 288's words. Scene: `curves-b/shadow-limit-negative`.
-291. **The Raycast and Bevel nodes' traversal does not test `intersection_ray_valid` outside a zero-area bake; OPEN.**
+291. **The Raycast and Bevel nodes' traversal did not test `intersection_ray_valid` outside a zero-area bake; RESOLVED.**
     FACT (pinned source): `scene_intersect` and `scene_intersect_local` (`bvh/bvh.h`) return no hit when
     `!intersection_ray_valid(ray)` (`bvh/util.h`: a non-finite origin or direction x, a direction of squared length 0,
-    `tmin >= FLT_MAX`); `ao_trace` (`wavefront_ao.wgsl`) and the closest and shadow stages test it; `raytrace_traverse`
-    tests it only inside `BAKE_ZERO_AREA` (item 245), so that no other scene's module text changed. A Raycast node
-    whose Direction input is a zero vector or holds a NaN from another node is such a ray elsewhere. FACT (Intel GPU, a
-    bake whose Raycast Direction is a zero vector): the device agrees with the CPU there (no hit at any texel); a non-finite direction outside a zero-area bake was not measured. Next
-    step: the test for every scene with these nodes (their module text changes), in a session that re-renders them.
+    `tmin >= FLT_MAX`); `raytrace_traverse` (`wavefront_ao.wgsl`) tested it only inside `BAKE_ZERO_AREA` (item 245). A
+    Raycast node whose Direction is a zero vector or holds a NaN from another node is such a ray in any scene. The test now
+    applies to every scene with these nodes. FACT (AMD GPU, RADV): the scene `surface-nodes/raycast-invalid-ray` has 466
+    values outside the practical bound without the test and none with it.
+293. **A volume scatter closure whose weight has a negative component: the device differed from the CPU; RESOLVED.** FACT
+    (pinned `kernel/closure/alloc.h` `closure_sample_weight`, called by `bsdf_alloc`): "/* No negative weights allowed. */
+    weight = max(weight, zero_float3());", and the closure keeps the clamped weight, while `svm_node_volume_coefficients`
+    (`svm/closure.h`) hands `weight * (scatter_coeffs + absorption_coeffs)` to `volume_extinction_setup` unclamped (and
+    `svm_node_closure_volume` its signed `weight`). The device's volume allocations (`svm_volume`, `vp_allocate` and
+    `svm_principled_volume`, `wavefront_svm_closures.wgsl`) kept the signed weight: a Volume Coefficients node whose Scatter
+    Coefficients come from object coordinates differed in about half of its values, and a negative constant coefficient
+    with a positive extinction was reported as invalid data. Bit 118 `VOLUME_WEIGHT_CLAMP` (the SVM census: a Scatter Volume with a scatter phase, a
+    Volume Coefficients or a Principled Volume node whose weight is loaded from the stack, set to a constant with a
+    negative component, or multiplied by a Principled Volume colour attribute) clamps the closure weight there; other
+    scenes keep their text. Gate: `codebrix_cycles_volume_gate` cases 98 (Volume Coefficients) and 99 (Scatter Volume),
+    the heterogeneous box with a signed weight from object coordinates. Scene `volumes/volume-coefficients-signed`.
+294. **The Math node's Multiply Add: the device's sum could be contracted with the product; RESOLVED.** FACT (pinned
+    `svm/math_util.h` `svm_math`): "case NODE_MATH_MULTIPLY_ADD: return a * b + c;", two roundings in the CPU kernels,
+    which are built with `-ffp-contract=off` (`native/tools/build_cycles.py`). The translated case `((v_a * v_b) + v_c)`
+    left the driver free to fuse it; a White Noise Texture whose W came from such a node (its hash of W's bits) differed
+    in 857 of 12,288 values of a 64 by 64 scene, while the same W from a Multiply node and an Add node was exact. Bit 119
+    `SVM_MATH_MULTIPLY_ADD` (a reachable Math node with that operation) takes `rounded_add(v_a * v_b, v_c)` in the
+    translated `svm_math` (`build_cycles.py`, an anchored replacement); other scenes keep the translated text. Gate:
+    `codebrix_cycles_nodes_svm_gate`, graph 20 (1D White Noise) now takes W from a Multiply Add. Scene
+    `surface-nodes/white-noise-multiply-add`.
 298. **`emitter_sample`'s probe lost the inside-sphere region (item 209): RESOLVED in the gate.** FACT: once
     `WebGPUDevice::shader_features` takes `LIGHT_SPHERE_INSIDE` again from the BVH in a scene without curves (it clears the
     bit before `sphere_light_reaches_geometry`; item 266's rebuild of the curve features), the bit that the gate set in the
@@ -5385,6 +5482,55 @@ reference devices; see "Samsung Galaxy S20 FE 5G (Adreno 650) sweep" and "Adreno
     `environment_gate.cpp` adds its regions): the probe compiles what a render whose sphere light reaches the geometry
     compiles, the check and its criteria are unchanged, and `CODEBRIX_EMITTER_GATE_SPHERE_INSIDE=0` still leaves the region
     out and fails at sample 189.
+299. **A float that is not finite, or outside the range of an int, converted to an int: refused at render time.** FACT (pinned
+    `util/math_base.h`, `float_to_int`): the conversion is a C cast, which has no defined result for such a value (x86 gives
+    INT_MIN, ARM64 another value). Reached by linking a float output that becomes a NaN, infinite or huge into an int socket.
+    The device (`svm_int`, `wavefront_svm.wgsl`) stops the render with error bit 16, whose message now says so.
+    PERMANENT: on 2026-12-21 the maintainer determined that this will not be fixed, because Cycles itself has no defined
+    result there.
+300. **Two internal limits of the device that no known scene reaches.** (a) A kernel that asks for image tiles is restarted
+    after they are loaded, at most 256 times ("a kernel kept requesting tiles after 256 loads", `native/cycles/image.cpp`): a
+    guard against an endless loop, since every restart has loaded every tile asked for. (b) One evaluation of a shader graph
+    runs at most 65,536 SVM instructions (error bit 32, "SVM instruction limit"); Cycles has no such limit. INFERENCE for both:
+    no practical scene comes near them. Documented as internal limits on the maintainer's word of 2026-12-21.
+301. **A homogeneous volume without lights took the driver's `exp` and `log`; RESOLVED.** FACT: the branch of `shade_volume`
+    without `VOLUME_LIGHT` computed the transmittance, the sampled scatter distance, the scatter probability and the volume
+    emission from the driver's functions; the branch with lights already used the correctly rounded ones. `1 - exp(-x)` over
+    a thin medium turns a last-bit difference of `exp` into a large part of the value, and WGSL lets drivers differ there.
+    FACT (AMD Tahiti, RADV): `linux-gates/world-volume` had one value per film at 1.24 times the practical bound; with
+    `vl_expf`, `vl_expf3`, `vl_logf` and rounded quotients in these places the worst is 0.03 of it. The same scene with a
+    medium 4 to 256 times thinner went from at most 0.11 to at most 0.003 of the bound. The exponentials that only scale a
+    throughput (`vl_exponential_pdf`, `exp(-sigma*dt)`) stay the driver's. `VP_MATH` includes `VOLUME_SHADOW`, whose
+    modules now reach these functions.
+302. **The choice between overlapping scatter closures divided with the driver's `/`; RESOLVED.** FACT: the phase pick
+    (`volume_shader_phase_pick`: a quotient for the threshold, one to rescale the random number that then samples the
+    phase function) was correctly rounded only with `VOLUME_HETEROGENEOUS`. In a homogeneous medium inside a homogeneous
+    world volume a last bit of the rescaled number turned the scattered ray, two more bounces amplified it, and the volume
+    guiding buffers spread it to the neighbouring pixels. FACT (AMD Tahiti, RADV): `volumes/world-volume-point`,
+    `volumes/tree-world` and `volumes/catcher-world` had 3 pixels outside the practical bound, the worst at 37.9 times it;
+    with `rounded_divide` in every copy of the pick (`shade_volume`, `shade_volume_phase`, `shade_volume_light`) the first
+    two have a worst value of 0.001 of it. The Intel driver divides exactly enough there, so its films did not show it.
+303. **On AMD's first GCN cards a render sometimes fails while anything else uses the same card; MITIGATED, cause not
+    known.** FACT (measured 2026-12-21 on a FirePro D500, Tahiti, Mesa RADV 25.0.7, Linux 6.12): "scheduler kernel reported
+    invalid data" (mask 1), and once a film with a wrong block and no error. Alone on the card none of 876 corpus renders
+    failed; six renders at a time failed 12 of 217; one render beside another program that kept the card's memory busy
+    failed 1 of 141. The kernel log shows nothing. Ruled out by measurement: a loaded CPU (0 of 30), a full window of
+    CPU-visible video memory (12 of 217 failed with at most 105 of 256 MB of it in use) and uploads through it (the runtime
+    changed to keep them in system memory: 7 of 210 with the change, 14 of 215 without). Read again without a finding: the
+    device's uploads, submissions and read-backs. INFERENCE: the driver, the kernel or the hardware mixes up work of several
+    programs. Since then the host lets one Cycles render use such a card at a time (`cbc_host_gpu_lock`,
+    `native/src/gpu_lock.h`; ABI.md, "One render on a GPU at a time"). What stays: other programs on the card, a desktop
+    among them, can still cause it, so render on a card that drives no display. A repeat of the render after such an error
+    is no substitute, because of the film that was wrong without one. Newer cards have not shown it. FACT (2026-12-22, same
+    card): with the lock, six renders at a time for seven minutes: 0 of 97 failed; at the rate without it about 5 would have.
+304. **The sample weight of a volume scatter closure could be contracted with the products that make its weight; RESOLVED.**
+    FACT (AMD Tahiti, RADV): `volume_gate` case 13 (two overlapping Henyey-Greenstein closures, g = -0.001 and -0.999) gave one
+    scattered ray 1.4e-4 off, 1.6 times the practical bound; the other cases passed. The sum of the weight's channels
+    (`closure_sample_weight`) directly followed `weight *= density`, WGSL lets a driver contract such a product and sum, and
+    a last bit of the sample weight moves the rescaled random number that the near-delta lobe then magnifies. With the sum
+    taken over `max(weight, 0)` (`svm_volume`, `vp_allocate`; the weight is not negative there, `VOLUME_WEIGHT_CLAMP` covers the
+    others and always had the maximum) all 123 cases pass, the worst at 0.24 of the bound. Correctly rounded additions gave
+    the same result and were not kept, because they make the entry larger.
 
 Resolved, or closed under the device reference policy:
 - [34 and 18 of this list] **AO, Bevel and Raycast `only_local` from a transform-applied object beside instances: RESOLVED.**
@@ -6248,6 +6394,13 @@ loss a short file fails the hash and is rebuilt. A hit writes nothing but the fi
 temporary left by a dead process is removed by the next device once it is an hour old. Two processes compiling the same
 pipeline both write it and the last rename wins; they hold the same pipeline, so nothing is lost.
 
+**What counts as a hit.** The runtime does not say whether the driver took a pipeline from the cache, so the size of the
+cache's data decides: a compiled pipeline adds its key, header and code. The size is compared with a slack of 64 bytes
+(`order_slack_bytes`), because Mesa's RADV writes a pipeline's two entries in either order, each padded to 8 bytes: after a
+load the size moves by 4 or 8 bytes with every entry bit for bit the same (97 files compared on an AMD FirePro D500, 39 in the
+other order, none with another entry). With an exact comparison such hits were reported as misses and `outdated`, and their
+files were rewritten; nothing was compiled again. The gate also puts another pipeline's data in a pipeline's file: a miss.
+
 **Size.** `maxBytes`, 1 GiB per adapter folder: when a save takes the folder over it, the least recently used pipelines
 go first. One pipeline over the limit is not kept. `CODEBRIX_CYCLES_PIPELINE_CACHE_MAX_BYTES` overrides it (the gate;
 validation runners, whose corpus is larger on Intel).
@@ -6271,6 +6424,17 @@ every run, so only this cache can make a warm run warm). Cold = an empty cache, 
 | volumes/absorption-point | 18 | 70.2 / 4.8 | 61.35 / 0.16 | 19 / 23.7 |
 
 A full save of volumes/absorption-point cost 75 ms over its 51 s of compiling (19 files, 23.7 MB), a full load 101 ms.
+
+The same on an AMD FirePro D500 (Tahiti, RADV, Mesa 25.0.7), whose cached pipelines are much smaller:
+
+| Scene | Pipelines | Wall cold / warm s | Compile cold / warm s | Cache files / MB |
+| --- | --- | --- | --- | --- |
+| starter/diffuse-triangle | 9 | 14.9 / 1.3 | 13.63 / 0.12 | 10 / 0.8 |
+| linux-gates/broad-lighting-0 | 11 | 23.8 / 1.6 | 22.09 / 0.13 | 12 / 1.0 |
+| sampling/adaptive-auto | 15 | 23.9 / 5.3 | 19.10 / 0.17 | 16 / 1.1 |
+| shadow-catcher/catcher-point-light | 15 | 24.6 / 4.0 | 20.59 / 0.17 | 16 / 1.0 |
+| combinations/camera-motion-ao-node | 13 | 29.5 / 2.0 | 27.31 / 0.15 | 14 / 1.2 |
+| volumes/absorption-point | 19 | 48.2 / 7.6 | 40.25 / 0.17 | 20 / 1.8 |
 
 **A hit gives what a cold compile gives.** `shader_data` gate: cold and warm stdout identical (integers, float errors).
 `glass_render` gate: the GPU film repeats and warm has the same bits as cold. Oracle films are not bit-repeatable, even

@@ -384,8 +384,14 @@ fn svm_volume(s:ptr<function,SvmState>,node:u32){
     if((*s).geometry.object_id!=NONE){density*=object_volume_density((*s).geometry.object_id);}
     var weight=(*s).weight;if(kind==CLOSURE_VOLUME_ABSORPTION_ID){weight=vec3<f32>(1)-weight;}weight*=density;
     if(kind==CLOSURE_VOLUME_HENYEY_GREENSTEIN_ID){
-        let sample_weight=abs((weight.x+weight.y+weight.z)*(1.0/3.0));
-        if(sample_weight>0.0){let i=svm_allocate(s,kind,weight);if(i!=NONE){
+        // The maximum with zero keeps a driver from contracting the products of the weight with this sum (native/DEVICE.md 304).
+//#if VOLUME_WEIGHT_CLAMP else         let summed=max(weight,vec3<f32>(0));let sample_weight=abs((summed.x+summed.y+summed.z)*(1.0/3.0));
+        // bsdf_alloc (closure/alloc.h closure_sample_weight): "No negative weights allowed"; the extinction keeps weight.
+        let clamped=max(weight,vec3<f32>(0));let sample_weight=abs((clamped.x+clamped.y+clamped.z)*(1.0/3.0));
+//#endif
+//#if VOLUME_WEIGHT_CLAMP else         if(sample_weight>0.0){let i=svm_allocate(s,kind,weight);if(i!=NONE){
+        if(sample_weight>0.0){let i=svm_allocate(s,kind,clamped);if(i!=NONE){
+//#endif
             var c=svm_closure_read((*s).output,i);c.sample_weight=sample_weight;
             let g=svm_input(s,node+N_ClosureVolume_param1);c.roughness=sign(g)*min(abs(g),1.0-0.001);
             svm_closure_write((*s).output.closure_base+i*SVM_CLOSURE_BYTES,c);(*s).output.runtime_flag|=SR_SCATTER;}}
@@ -715,8 +721,13 @@ fn vp_scatter_kind(kind:u32)->bool{return kind==VP_CLOSURE_VOLUME_FOURNIER_FORAN
 //#if VP_ALLOC
 // One volume closure (bsdf_alloc: sample_weight |average(weight)|), its parameters as described above.
 fn vp_allocate(s:ptr<function,SvmState>,kind:u32,weight:vec3<f32>,g:f32,a:f32,b:f32,ior:f32){
-    let sample_weight=abs((weight.x+weight.y+weight.z)*(1.0/3.0));if(!(sample_weight>0.0)){return;}
-    let i=svm_allocate(s,kind,weight);if(i==NONE){return;}
+//#if VOLUME_WEIGHT_CLAMP else     let summed=max(weight,vec3<f32>(0));let sample_weight=abs((summed.x+summed.y+summed.z)*(1.0/3.0));if(!(sample_weight>0.0)){return;}
+    // bsdf_alloc (closure/alloc.h closure_sample_weight): "No negative weights allowed".
+    let clamped=max(weight,vec3<f32>(0));let sample_weight=abs((clamped.x+clamped.y+clamped.z)*(1.0/3.0));if(!(sample_weight>0.0)){return;}
+//#endif
+//#if VOLUME_WEIGHT_CLAMP else     let i=svm_allocate(s,kind,weight);if(i==NONE){return;}
+    let i=svm_allocate(s,kind,clamped);if(i==NONE){return;}
+//#endif
     var c=svm_closure_read((*s).output,i);c.sample_weight=sample_weight;c.roughness=g;c.a=a;c.b=b;c.ior=ior;
     svm_closure_write((*s).output.closure_base+i*SVM_CLOSURE_BYTES,c);(*s).output.runtime_flag|=SR_SCATTER;
 }
@@ -807,7 +818,10 @@ fn svm_principled_volume(s:ptr<function,SvmState>,node:u32,flag:u32,visibility:u
         let color_desc=attribute_find(s,load_word(node+N_PrincipledVolume_attr_color),0u);
         if(color_desc.found){color*=vp_attribute(s,color_desc).xyz;if((*s).error!=0u){return;}}
 //#endif
-        let w=color*density;
+//#if VOLUME_WEIGHT_CLAMP else         let w=color*density;
+        // bsdf_alloc (closure/alloc.h closure_sample_weight): "No negative weights allowed"; the extinction keeps color.
+        let w=max(color*density,vec3<f32>(0));
+//#endif
         let sample_weight=abs((w.x+w.y+w.z)*(1.0/3.0));
         if(sample_weight>0.0){let i=svm_allocate(s,CLOSURE_VOLUME_HENYEY_GREENSTEIN_ID,w);if(i!=NONE){
             var c=svm_closure_read((*s).output,i);c.sample_weight=sample_weight;c.roughness=vp_principled_g(svm_input(s,node+N_PrincipledVolume_anisotropy));

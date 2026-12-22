@@ -21,19 +21,19 @@ Copyright (c) 2026 Jeremy Ellis and contributors
 > procedure and override anything below, including the historical records).**
 >
 > 1. **WebGPU binaries: ONLY from the `CodeBrix.WebGpu.Native.MitLicenseForever`
->    1.0.300.210 NuGet package.** Load the `codebrix_wgpu` binary from that
+>    1.0.341.200 NuGet package.** Load the `codebrix_wgpu` binary from that
 >    package's `runtimes/<rid>/native/` folder (restored into the NuGet cache)
 >    and from nowhere else. **Do NOT** test with WebGPU binaries from any other
 >    source (a local build, a committed payload, another package, Dawn, an
 >    upstream wgpu-native release, a system library) or from any other version
 >    of this package, earlier or later. Runs with other WebGPU binaries are not
 >    evidence and must not be recorded as results.
-> 2. **.NET SDK: ONLY version 11.0.100.** Every build, test and tool run of the
+> 2. **.NET SDK: ONLY version 11.0.10x (11.0.100 or a later patch of it).** Every build, test and tool run of the
 >    .NET libraries and tools in this repository uses the .NET 11 SDK
->    11.0.100 - **absolutely no earlier version**. Check with
->    `dotnet --version` (it must print `11.0.100`) before starting and record
+>    11.0.10x - **absolutely no earlier version**. Check with
+>    `dotnet --version` (it must print `11.0.10x`, for example `11.0.101`) before starting and record
 >    the output with the run. The projects themselves keep targeting
->    `net10.0`; only the SDK that builds, tests and runs them is 11.0.100.
+>    `net10.0`; only the SDK that builds, tests and runs them is 11.0.10x.
 > 3. **Linux x64 reference: ONLY from the Linux x64 machine.** Linux x64 and
 >    Android testing and validation are done on the dedicated Linux x64 machine
 >    only. Every comparison against Linux x64 uses the newest
@@ -186,7 +186,7 @@ copies inside the gate directories are not.
 | GPU | Qualcomm Adreno 680, driver 27.20.2140.0 (2024-10-30), Direct3D 12; the host reports it as a mobile adapter (`budgetSource` "unknown-mobile", no device record, tier `full`) |
 | Vulkan | Loader 1.3.300; the only Vulkan driver is Mesa's Dozen (Vulkan on D3D12, "Microsoft Direct3D12 (Qualcomm(R) Adreno(TM) 680 GPU)", Mesa 26.3.0-devel, Vulkan 1.1.217) from the Microsoft "OpenCL, OpenGL & Vulkan Compatibility Pack" (`Microsoft.D3DMappingLayers` 1.2608.3.0); see step 5 |
 | Python | 3.15.1, native ARM64, run as `python -I -X utf8` |
-| .NET | SDK 11.0.100 (ARM64); **the only permitted version** |
+| .NET | SDK 11.0.10x (ARM64); **the only permitted version** |
 | Build tools | 2026-10-25: none. Since 2026-10-27: Visual Studio Professional 2026 with the C++ Clang compiler; HEAD is built on the device ("Building on the device") |
 
 ## Ordered steps
@@ -675,7 +675,7 @@ On 2026-10-27 the maintainer decided that this device builds HEAD, so that new
 WebGPU runtimes are tested here without waiting for a restaged payload. The
 WebGPU runtime itself is never built: the host build takes the shipped
 `codebrix_wgpu.dll` from the NuGet cache and refuses it unless its SHA-256 equals
-the pin in `native/tools/build_cycles_windows.py` (1.0.300.210 win-arm64:
+the pin in `native/tools/build_cycles_windows.py` (1.0.341.200 win-arm64:
 `40eb07e0...`), and DXC is the pinned, Microsoft-signed `dxcompiler.dll`.
 Requirements: Visual Studio 2026 with "Desktop development with C++", the
 ARM64 MSVC tools and **"C++ Clang Compiler for Windows"**
@@ -843,8 +843,8 @@ refuses another commit's tables):
 - L2: the stage judge of those stages; `manifest.json` with every verdict.
 - Each step writes `manifest.json` (commit, working-tree changes, gate and
   runtime SHA-256, `dotnet --version`, host) and refuses inputs of another
-  commit, a WebGPU runtime that is not the 1.0.300.210 package's file for the
-  RID, or an SDK other than 11.0.100. The gates run from
+  commit, a WebGPU runtime that is not the 1.0.341.200 package's file for the
+  RID, or an SDK other than 11.0.10x. The gates run from
   `native/work/windows/<rid>/host/build/bin` (`--bin` for a payload run folder
   with `codebrix_wgpu.dll` beside it); `--backend` defaults to `d3d12`.
 - The stage records (`mnee` about 155 MB, `microfacet_render` about 25 MB) are

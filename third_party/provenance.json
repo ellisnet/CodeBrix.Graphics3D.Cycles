@@ -69,12 +69,12 @@
       "trackedChanges": ""
     },
     {
-      "name": "Arm Optimized Routines scalar sine/cosine subset",
+      "name": "Arm Optimized Routines scalar sine/cosine, logarithm and exponential subset",
       "localPath": "third_party/arm-optimized-routines",
       "url": "https://github.com/ARM-software/optimized-routines",
       "revision": "3752b981a6f3b89b5468476a87568a29fd9e0822",
       "version": "v25.01",
-      "trackedChanges": "Four source files unmodified; LICENSE retains the complete selected MIT grant. This is a WGSL adaptation input, not a separately linked C math library."
+      "trackedChanges": "Eight source files unmodified; LICENSE retains the complete selected MIT grant. This is a WGSL adaptation input, not a separately linked C math library."
     }
   ],
   "nugetArchives": [
@@ -12802,6 +12802,14 @@
     "modificationsLicense": "Apache-2.0",
     "changes": "Bounded disk-angle range reduction and two-component Horner evaluation through original CodeBrix float helpers. Native CPU reference bodies are unchanged.",
     "validationStatus": "Development prototype passed unchanged native full-render gate and four-device scalar checks; integrated source requires fresh validation."
+  },
+  "nativePlatformLogExpAdapter": {
+    "implementation": "native/shaders/wavefront_subsurface.wgsl",
+    "sourceManifest": "third_party/arm-math-import.json",
+    "sourceLicense": "MIT",
+    "modificationsLicense": "Apache-2.0",
+    "changes": "logf and expf (logf.c, logf_data.c, expf.c, exp2f_data.c) with every binary64 step in two binary32 parts through original CodeBrix float helpers; no error handling, normal positive inputs of logf only. Native CPU reference bodies are unchanged.",
+    "validationStatus": "native/DEVICE.md item 274."
   },
   "nativeShadowDerivations": {
     "revision": "a456b761034dda42c32eef9f4aae0fa5a5c9f604",

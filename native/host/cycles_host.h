@@ -18,11 +18,12 @@ typedef uint64_t CBCImage;
 /* CBC_HOST_METAL selects Cycles' own Metal device in Apple Silicon builds;
  * other builds return CBC_UNSUPPORTED for it. */
 enum { CBC_HOST_ABI = 1, CBC_HOST_WEBGPU = 1, CBC_HOST_CPU_REFERENCE = 2, CBC_HOST_METAL = 3 };
-/* CBC_NOT_FOUND (PROVISIONAL): a named item does not exist (the colour management functions at the end of this
+/* CBC_BUSY (PROVISIONAL): another render is using the GPU (cbc_host_gpu_lock with CBC_GPU_BUSY_FAIL).
+ * CBC_NOT_FOUND (PROVISIONAL): a named item does not exist (the colour management functions at the end of this
  * header: a configuration file or built-in configuration, a colour space, display, view or look); the message names
  * it and, where they fit, the valid names. */
 enum { CBC_OK = 0, CBC_INVALID = 1, CBC_UNSUPPORTED = 2, CBC_FAILED = 3,
-       CBC_CANCELLED = 4, CBC_NOT_READY = 5, CBC_SMALL_BUFFER = 6, CBC_NOT_FOUND = 7 };
+       CBC_CANCELLED = 4, CBC_NOT_READY = 5, CBC_SMALL_BUFFER = 6, CBC_NOT_FOUND = 7, CBC_BUSY = 8 };
 /* PROVISIONAL (ABI.md "Progressive results"): flags and reserved2 are trailing fields; the library accepts struct_size
  * 32 (no flags) and 40. CBC_HOST_PROGRESSIVE_RESULTS creates the host's session with Cycles' display updates (background
  * scheduling, not headless) and sends CBC_EVENT_FILM events during its renders; other flag bits and a nonzero
@@ -90,6 +91,17 @@ int cbc_host_color_config_path(const char *utf8_path);
 /* Error is thread-local, UTF-8, and copied. required includes the trailing NUL. */
 int cbc_host_error(char *buffer, uint64_t capacity, uint64_t *required);
 int cbc_host_create(const CBCHostConfig *config, CBCHost *out);
+/* PROVISIONAL (ABI.md "Choosing a GPU"): the GPUs a WebGPU host can render on, as JSON:
+ * {"schemaVersion":1,"gpus":[{"address","name","driver","kind","vendorId","deviceId","drivesDisplay","displays",
+ * "automatic"}]}. "address" names the GPU for cbc_host_create_on_gpus (its PCI address; null where the platform gives
+ * none), "drivesDisplay" is null when it is not known, "automatic" marks the GPU a host uses when none is named.
+ * Probes hardware; needs no host. */
+int cbc_host_gpus_json(char *json, uint64_t capacity, uint64_t *required);
+/* PROVISIONAL: cbc_host_create on the GPU of the given address ("0000:02:00.0"; "02:00.0" is the same), whether or not
+ * it drives a display. NULL or empty: the automatic choice, as cbc_host_create, which keeps off a GPU that drives a
+ * display when another of its kind does not. The text is a comma-separated list, so that one scene can be rendered on
+ * several GPUs later; more than one is CBC_UNSUPPORTED today. */
+int cbc_host_create_on_gpus(const CBCHostConfig *config, const char *gpus, CBCHost *out);
 /* Removes the handle immediately, cancels active work, then waits for cleanup. */
 int cbc_host_destroy(CBCHost host);
 int cbc_host_cancel(CBCHost host);
@@ -385,6 +397,18 @@ int cbc_host_subd_mesh(CBCHost host, CBCNode mesh, const float *xyz, uint64_t ve
  * default, renders every sample; otherwise a render stops once the limit has passed, after its first batch of
  * samples, and returns the samples done by then, so its film is not reproducible. Serializes with rendering. */
 int cbc_host_render_time_limit(CBCHost host, double seconds);
+
+/* ---- One render on a GPU at a time (addition to ABI 1, PROVISIONAL; ABI.md "One render on a GPU at a time"). ---- */
+
+/* Whether this host's later renders and bakes on the WebGPU backend keep the GPU to themselves among all Cycles renders
+ * of this computer that do the same, in this process and in others. CBC_GPU_LOCK_AUTO, the default: on the GPUs that
+ * need it (AMD's first GCN generation, whose renders sometimes fail while something else uses the card).
+ * CBC_GPU_LOCK_ALWAYS and CBC_GPU_LOCK_NEVER: on every GPU, or on none. when_busy: CBC_GPU_BUSY_WAIT, the default, waits
+ * for the other render (one CBC_EVENT_STATUS that starts with "Waiting for the GPU"; cbc_host_cancel ends the wait);
+ * CBC_GPU_BUSY_FAIL returns CBC_BUSY at once. No effect on the other backends. Serializes with rendering. */
+enum { CBC_GPU_LOCK_AUTO = 0, CBC_GPU_LOCK_ALWAYS = 1, CBC_GPU_LOCK_NEVER = 2 };
+enum { CBC_GPU_BUSY_WAIT = 0, CBC_GPU_BUSY_FAIL = 1 };
+int cbc_host_gpu_lock(CBCHost host, uint32_t use, uint32_t when_busy);
 
 /* ---- UDIM tiles (addition to ABI 1, PROVISIONAL; ABI.md "Images"). ---- */
 

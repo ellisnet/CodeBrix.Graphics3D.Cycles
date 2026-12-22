@@ -28,7 +28,7 @@
       * at a (UTC) year boundary, x increments and outranks y and z resetting.
 
     Notes / caveats:
-      * All fields read from System.DateTime.UtcNow, so a local dev build and a
+      * All fields come from one reading of System.DateTime.UtcNow, so a local dev build and a
         UTC CI build agree on the value. Math.Floor on the minutes keeps z in
         0..1439 (plain rounding could land on 1440 late in the day).
       * Because the value depends on the clock, every build produces a NEW
@@ -41,9 +41,11 @@
   -->
   <PropertyGroup>
     <_VersionBaseYear>2026</_VersionBaseYear>
-    <_VersionYears>$([MSBuild]::Subtract($([System.DateTime]::UtcNow.Year), $(_VersionBaseYear)))</_VersionYears>
-    <_VersionDayOfYear>$([System.DateTime]::UtcNow.DayOfYear)</_VersionDayOfYear>
-    <_VersionMinuteOfDay>$([System.Convert]::ToInt32($([System.Math]::Floor($([System.DateTime]::UtcNow.TimeOfDay.TotalMinutes)))))</_VersionMinuteOfDay>
+    <!-- One reading of the clock, so that a build at a minute or day boundary cannot mix two times. -->
+    <_VersionTicks>$([System.DateTime]::UtcNow.Ticks)</_VersionTicks>
+    <_VersionYears>$([MSBuild]::Subtract($([System.DateTime]::new($(_VersionTicks)).Year), $(_VersionBaseYear)))</_VersionYears>
+    <_VersionDayOfYear>$([System.DateTime]::new($(_VersionTicks)).DayOfYear)</_VersionDayOfYear>
+    <_VersionMinuteOfDay>$([System.Convert]::ToInt32($([System.Math]::Floor($([System.DateTime]::new($(_VersionTicks)).TimeOfDay.TotalMinutes)))))</_VersionMinuteOfDay>
     <BuildVersion>1.$(_VersionYears).$(_VersionDayOfYear).$(_VersionMinuteOfDay)</BuildVersion>
     <Version>$(BuildVersion)</Version>
     <AssemblyVersion>$(BuildVersion)</AssemblyVersion>

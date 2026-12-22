@@ -470,8 +470,8 @@ fn vl_phase_scatter(index:u32,r:SvmResult,sampled_t:f32,object:u32){
     var random=native_rng_pattern(state_word(S_path_sample,index),state_word(S_path_rng_pixel,index),state_half(S_path_rng_offset,index)+VL_PRNG_VOLUME_PHASE,2u).xy;
 //#endif
     var selected=0u;var sum=svm_closure_read(r,0u).sample_weight;
-    for(var i=1u;i<r.count;i++){let weight=svm_closure_read(r,i).sample_weight;sum+=weight;let threshold=weight/sum;
-        if(random.x<threshold){selected=i;random.x/=threshold;}else{random.x=(random.x-threshold)/(1.0-threshold);}}
+    for(var i=1u;i<r.count;i++){let weight=svm_closure_read(r,i).sample_weight;sum+=weight;let threshold=rounded_divide(weight,sum);
+        if(random.x<threshold){selected=i;random.x=rounded_divide(random.x,threshold);}else{random.x=rounded_divide(random.x-threshold,1.0-threshold);}}
 //#if VOLUME_PHASES else     let g=svm_closure_read(r,selected).roughness;let phase=vl_phase_sample(direction,g,random);
     let closure=svm_closure_read(r,selected);var g=closure.roughness;var phase:vec4<f32>;
     if(closure.kind==CLOSURE_VOLUME_HENYEY_GREENSTEIN_ID){phase=vl_phase_sample(direction,closure.roughness,random);}

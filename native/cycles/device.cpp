@@ -20,7 +20,13 @@ static constexpr char control_source[]=
 std::string controls_wgsl(){return control_source;}
 static void require(bool ok,const char *message){if(!ok)throw std::runtime_error(message);}
 static size_t aligned(size_t n){require(n<=UINT32_MAX-15,"WebGPU virtual address overflow");return (n+15)&~size_t(15);}
-WebGPUDevice::WebGPUDevice(const DeviceInfo &i,Stats &s,Profiler &p,bool h):Device(i,s,p,h){
+// The device id carries the address of the GPU the list was made for, so that the device opens that one: two cards of
+// one model have the same name.
+static constexpr char gpu_address_mark[]="#gpu=";
+static std::string webgpu_gpu_address(const DeviceInfo &info){
+  const size_t at=info.id.rfind(gpu_address_mark);return at==std::string::npos?std::string():info.id.substr(at+sizeof(gpu_address_mark)-1);
+}
+WebGPUDevice::WebGPUDevice(const DeviceInfo &i,Stats &s,Profiler &p,bool h):Device(i,s,p,h),gpu(pipeline_cache_wanted(),webgpu_gpu_address(i)){
 #ifdef __ANDROID__
   // The unspecialized (every-handler) modules are a desktop A/B diagnostic. On
   // every Android test driver they crash the compiler or exhaust its memory
@@ -163,6 +169,13 @@ void WebGPUDevice::flush(){if(!encoder.value)return;
   gpu.push_scope();cbc::Handle<WGPUCommandBuffer,wgpuCommandBufferRelease> command(wgpuCommandEncoderFinish(encoder,nullptr));gpu.pop_scope();
   wgpuQueueSubmit(gpu.get_queue(),1,&command.value);encoder={};submissions++;gpu.check();
 }
+// Waits for everything submitted. A failed device keeps its error, and an encoder it still holds, for recover().
+void WebGPUDevice::finish(){
+  if(!have_error())try{flush();}catch(const std::exception&){}
+  // A render that ended well has already waited for its last read-back; a hung GPU must not keep a failed one for long.
+  for(int second=0;second<10;second++){WGPUCodebrixPollResult result{};
+    if(wgpuCodebrixDevicePoll(gpu.get(),true,1000000000,nullptr,&result)==WGPUStatus_Success||result!=WGPUCodebrixPollResult_Timeout)return;}
+}
 uint32_t WebGPUDevice::allocate(size_t bytes){
   require(bytes>0,"Empty device allocation");const size_t extent=aligned(bytes);
   for(;;){
@@ -226,10 +239,11 @@ void WebGPUDevice::sync(){
     std::string message="WebGPU scheduler kernel reported invalid data (mask "+std::to_string(error)+"):";
     for(auto [bit,label]:{std::pair{1u," invalid state/data"},std::pair{2u," unsupported SVM opcode or scene-specialized handler"},
         std::pair{4u," SVM bytecode outside table"},std::pair{8u," invalid/uninitialized SVM stack"},
-        std::pair{16u," unsupported SVM parameter"},std::pair{32u," SVM instruction limit"},std::pair{64u," invalid attribute map/data"},
+        std::pair{16u," an SVM node parameter without a defined result (for example a number that is not finite, or too large, converted to an integer)"},std::pair{32u," SVM instruction limit"},std::pair{64u," invalid attribute map/data"},
         std::pair{128u," invalid image descriptor/data"},std::pair{256u," tiled image in a module without the tile cache regions"},
         // 65536: a bake texel on a zero-area triangle in a module built without BAKE_ZERO_AREA, which the scan of the bake
         // target's triangles (pipelines.cpp bake_zero_area) rules out: an internal inconsistency, not a refusal.
+        std::pair{512u," lookup table read outside its table"},
         std::pair{65536u," bake texel on a zero-area triangle that the scan of the bake target did not find"},
         // A light sample with a NaN direction at a closure whose value is NaN there, with a light pass that the pinned kernel
         // then fills with a NaN (wavefront_lighting.wgsl surface_direct_light; native/DEVICE.md, item 148).
@@ -405,6 +419,15 @@ void host_tier_config(uint32_t tier,bool record_off,bool read_only,bool canary,c
   DeviceTierConfig config;config.request=tier;config.record_off=record_off;config.record_read_only=read_only;config.canary=canary;
   config.record_directory=directory?directory:"";set_device_tier_config(config);
 }
+// The lock of native/src/gpu_lock.h: which GPU a device is on, and the end of everything submitted to it.
+bool webgpu_gpu_identity(Device *device,std::string &address,uint32_t &vendor,uint32_t &id){
+  auto *webgpu=dynamic_cast<WebGPUDevice*>(device);if(!webgpu)return false;
+  address=webgpu->gpu.gpu.address;vendor=webgpu->gpu.adapter_vendor_id;id=webgpu->gpu.adapter_device_id;return true;
+}
+void webgpu_finish(Device *device){
+  auto *webgpu=dynamic_cast<WebGPUDevice*>(device);if(!webgpu)return;
+  std::lock_guard lock(webgpu->mutex);webgpu->finish();
+}
 std::string webgpu_device_report_json(Device *device){
   auto *webgpu=dynamic_cast<WebGPUDevice*>(device);if(!webgpu)return {};
   std::lock_guard lock(webgpu->mutex);return webgpu->pipeline_report_json();
@@ -423,8 +446,13 @@ unique_ptr<Device> device_webgpu_create(const DeviceInfo &i,Stats &s,Profiler &p
 // cbc_host_create can report the cause instead of only "Requested device is unavailable".
 static std::mutex unavailable_mutex;static std::string unavailable_reason;
 std::string webgpu_unavailable_reason(){std::lock_guard lock(unavailable_mutex);return unavailable_reason;}
+// The GPU cbc_host_create_on_gpus names for the host it is creating on this thread; empty: the automatic choice.
+static thread_local std::string requested_gpu;
+void host_gpu_request(const char *address){requested_gpu=address?address:"";}
+std::string webgpu_gpus_json(){return cbc::Device::list_gpus_json();}
 void device_webgpu_info(vector<DeviceInfo> &devices){try{
-  cbc::Device gpu;DeviceInfo info;info.type=DEVICE_WEBGPU;info.id="WEBGPU_"+gpu.adapter_name;info.description=gpu.adapter_name;
+  cbc::Device gpu(false,requested_gpu);DeviceInfo info;info.type=DEVICE_WEBGPU;info.id="WEBGPU_"+gpu.adapter_name;info.description=gpu.adapter_name;
+  if(!gpu.gpu.address.empty())info.id+=gpu_address_mark+gpu.gpu.address;
   info.has_gpu_queue=true;info.has_mnee_=true;info.has_execution_optimization=false;devices.push_back(info);
   std::lock_guard lock(unavailable_mutex);unavailable_reason.clear();
 }catch(const std::exception &e){std::lock_guard lock(unavailable_mutex);unavailable_reason=e.what();} }

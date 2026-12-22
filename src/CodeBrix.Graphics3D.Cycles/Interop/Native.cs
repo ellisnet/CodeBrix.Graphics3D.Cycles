@@ -416,6 +416,20 @@ public static unsafe class Native
     /// <returns>The native status code.</returns>
     [DllImport(Library, EntryPoint="cbc_host_create", CallingConvention=CallingConvention.Cdecl)] public static extern int Create(ref HostConfig config, out ulong host);
 
+    /// <summary><c>cbc_host_gpus_json</c> (provisional): the GPUs a WebGPU host can render on, as UTF-8 JSON. It probes the hardware.</summary>
+    /// <param name="json">The destination, or null with capacity zero for a size query.</param>
+    /// <param name="capacity">The destination capacity in bytes.</param>
+    /// <param name="required">Receives the size needed, including the trailing NUL.</param>
+    /// <returns>The native status code.</returns>
+    [DllImport(Library, EntryPoint="cbc_host_gpus_json", CallingConvention=CallingConvention.Cdecl)] public static extern int Gpus(byte* json, ulong capacity, out ulong required);
+
+    /// <summary><c>cbc_host_create_on_gpus</c> (provisional): creates a scene host on the named GPU.</summary>
+    /// <param name="config">The host configuration.</param>
+    /// <param name="gpus">The NUL-terminated UTF-8 GPU address (a comma-separated list; one is supported today), or null for the automatic choice.</param>
+    /// <param name="host">Receives the host handle.</param>
+    /// <returns>The native status code (7 when no GPU has the address).</returns>
+    [DllImport(Library, EntryPoint="cbc_host_create_on_gpus", CallingConvention=CallingConvention.Cdecl)] public static extern int CreateOnGpus(ref HostConfig config, byte* gpus, out ulong host);
+
     /// <summary><c>cbc_host_destroy</c>: removes the handle, cancels active work and waits for cleanup.</summary>
     /// <param name="host">The host handle.</param>
     /// <returns>The native status code.</returns>
@@ -774,6 +788,13 @@ public static unsafe class Native
     /// <param name="seconds">The limit in seconds; 0 renders every sample.</param>
     /// <returns>The native status code.</returns>
     [DllImport(Library, EntryPoint="cbc_host_render_time_limit", CallingConvention=CallingConvention.Cdecl)] public static extern int RenderTimeLimit(ulong host, double seconds);
+
+    /// <summary><c>cbc_host_gpu_lock</c>: whether the host's later renders and bakes keep the GPU to themselves among Cycles renders.</summary>
+    /// <param name="host">The host handle.</param>
+    /// <param name="use">0 on the GPUs that need it, 1 on every GPU, 2 on none.</param>
+    /// <param name="whenBusy">0 waits for the other render, 1 returns <c>CBC_BUSY</c>.</param>
+    /// <returns>The native status code.</returns>
+    [DllImport(Library, EntryPoint="cbc_host_gpu_lock", CallingConvention=CallingConvention.Cdecl)] public static extern int GpuLock(ulong host, uint use, uint whenBusy);
 
     /// <summary>
     /// <c>cbc_host_texture_limit</c> (provisional): Cycles' texture limit, the larger side an image may have when it loads

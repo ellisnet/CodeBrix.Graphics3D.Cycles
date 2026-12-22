@@ -26,7 +26,7 @@ from windows_sources import verify_dependencies
 sys.path.insert(0,str(REPO/'tools/dependencies'))
 import build_windows as deps
 sha,save=wt.sha,deps.save
-# CodeBrix.WebGpu.Native.MitLicenseForever 1.0.300.210, runtimes/<rid>/native/codebrix_wgpu.dll.
+# CodeBrix.WebGpu.Native.MitLicenseForever (tools/webgpu_package.py has the version), runtimes/<rid>/native/codebrix_wgpu.dll.
 RUNTIME_NAME='codebrix_wgpu.dll'
 RUNTIME_SHA256={'win-x64':'88be16eb071943d97bc679a87811f738c5bc0d447f05ee30af2aa8bfeebbc7ce',
                 'win-arm64':'40eb07e06c3ef61d97f9142a23a9094b8104d1ea9913cad790678533b1f43206'}

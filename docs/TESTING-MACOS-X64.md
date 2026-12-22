@@ -20,19 +20,19 @@ Copyright (c) 2026 Jeremy Ellis and contributors
 > procedure and override anything below, including the historical records).**
 >
 > 1. **WebGPU binaries: ONLY from the `CodeBrix.WebGpu.Native.MitLicenseForever`
->    1.0.300.210 NuGet package.** Load the `codebrix_wgpu` binary from that
+>    1.0.341.200 NuGet package.** Load the `codebrix_wgpu` binary from that
 >    package's `runtimes/<rid>/native/` folder (restored into the NuGet cache)
 >    and from nowhere else. **Do NOT** test with WebGPU binaries from any other
 >    source (a local build, a committed payload, another package, Dawn, an
 >    upstream wgpu-native release, a system library) or from any other version
 >    of this package, earlier or later. Runs with other WebGPU binaries are not
 >    evidence and must not be recorded as results.
-> 2. **.NET SDK: ONLY version 11.0.100.** Every build, test and tool run of the
+> 2. **.NET SDK: ONLY version 11.0.10x (11.0.100 or a later patch of it).** Every build, test and tool run of the
 >    .NET libraries and tools in this repository uses the .NET 11 SDK
->    11.0.100 - **absolutely no earlier version**. Check with
->    `dotnet --version` (it must print `11.0.100`) before starting and record
+>    11.0.10x - **absolutely no earlier version**. Check with
+>    `dotnet --version` (it must print `11.0.10x`, for example `11.0.101`) before starting and record
 >    the output with the run. The projects themselves keep targeting
->    `net10.0`; only the SDK that builds, tests and runs them is 11.0.100.
+>    `net10.0`; only the SDK that builds, tests and runs them is 11.0.10x.
 > 3. **Linux x64 reference: ONLY from the Linux x64 machine.** Linux x64 and
 >    Android testing and validation are done on the dedicated Linux x64 machine
 >    only. Every comparison against Linux x64 uses the newest
@@ -245,12 +245,12 @@ match the device name (M2).
 |---|---|
 | Machine | An Intel Mac that runs macOS 15 or later (the deployment target). |
 | Cycles | `b3f6262640f1a2f2d10b55b6ffccbf310ce0f981` (the released v5.3.0), the filtered snapshot in `third_party/cycles` |
-| WebGPU runtime | `CodeBrix.WebGpu.Native.MitLicenseForever` 1.0.300.210; package SHA-256 `ddfd92f8e9ce0f4348b0b079b856158608552184d3255c26a3e35a87b73b8b7b`; `runtimes/osx-x64/native/libcodebrix_wgpu.dylib` SHA-256 `840a106d54fe479c255ecb98d51cee192a9044c3d0411fc1535f9ff0b8abbb82` (x86_64, minimum macOS 11.0, ad-hoc signed; 257 exports, codebrix contract 4, `wgpuCodebrixSetMetalPreciseMath` included). The first runs used 1.0.290.1433 (`9ceea795...`, dylib `3a3abcf9...`). |
+| WebGPU runtime | `CodeBrix.WebGpu.Native.MitLicenseForever` 1.0.341.200; package SHA-256 `c90c38a487bf01c6018ddf10e63cf01c80c30dfc1bf484b5199a15c3de172be7`; `runtimes/osx-x64/native/libcodebrix_wgpu.dylib` SHA-256 `840a106d54fe479c255ecb98d51cee192a9044c3d0411fc1535f9ff0b8abbb82` (x86_64, minimum macOS 11.0, ad-hoc signed; 257 exports, codebrix contract 4, `wgpuCodebrixSetMetalPreciseMath` included). The first runs used 1.0.290.1433 (`9ceea795...`, dylib `3a3abcf9...`). |
 | Xcode | The Xcode Command Line Tools are enough (validated); Xcode works too. Versions are recorded by the recipes. |
 | Homebrew (x64) | In `/usr/local`. Used only for tools; every recipe excludes `/usr/local` and `/opt/homebrew` from searches and rejects any reference to them. |
 | CMake | 3.24 or newer (4.4.3 validated). |
 | Python | 3.12 or newer (3.15.2 validated). Xcode's Python is too old. |
-| .NET | .NET 11 SDK **11.0.100 only** (no earlier version) for x64 (`dotnet --version` must print `11.0.100`; `dotnet --info` must report `RID: osx-x64`). |
+| .NET | .NET 11 SDK **11.0.10x only** (no earlier version) for x64 (`dotnet --version` must print `11.0.10x`; `dotnet --info` must report `RID: osx-x64`). |
 | zstd | For the oracle bundle. |
 | Deployment target | macOS 15.0 for every built Mach-O (the runtime declares 11.0). |
 
@@ -285,7 +285,7 @@ Macs ("unknown oid"), which means native.
 
 ```sh
 dotnet restore research/GpuProbe/GpuProbe.csproj
-P=~/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.300.210
+P=~/.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.341.200
 shasum -a 256 $P/*.nupkg $P/runtimes/osx-x64/native/libcodebrix_wgpu.dylib
 otool -L $P/runtimes/osx-x64/native/libcodebrix_wgpu.dylib
 lipo -info $P/runtimes/osx-x64/native/libcodebrix_wgpu.dylib

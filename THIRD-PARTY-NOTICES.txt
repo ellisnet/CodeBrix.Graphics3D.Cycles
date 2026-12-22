@@ -236,7 +236,7 @@ Attribution: Free Software Foundation and contributors
 Conditions: GCC Runtime Library Exception 3.1 (statically linked startup objects as well as the dynamic library), approved by the maintainer; ordinary eligible compilation with GCC. No GPL-only renderer implementation is admitted.
 Notices: third_party/licenses/GCC-RUNTIME-LIBRARY-EXCEPTION-3.1.txt
 
-CodeBrix.WebGpu.Native.MitLicenseForever 1.0.300.210
+CodeBrix.WebGpu.Native.MitLicenseForever 1.0.341.200
 Origin: https://github.com/ellisnet/CodeBrix.WebGpu
 Selected license: MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND ISC AND Zlib AND CC0-1.0
 Use: Unchanged shipped native runtime; wgpu-native 29.0.1.1 / wgpu 29.0.3. Full embedded Rust dependency notices retained.
@@ -337,11 +337,11 @@ Attribution: Copyright (c) 2014-present Godot Engine contributors; Copyright (c)
 Pinned revision: 4c311cbee68c0b66ff8ebb8b0defdd9979dd2a41
 Notices: third_party/licenses/Godot-MIT.txt
 
-Arm Optimized Routines scalar sine/cosine subset v25.01
+Arm Optimized Routines scalar sine/cosine, logarithm and exponential subset v25.01
 Origin: https://github.com/ARM-software/optimized-routines
 Selected license: MIT
-Use: Pinned source/data for the bounded WGSL native sine/cosine polynomial adapter. No linked library or unreviewed build scripts. Per-file hashes and license basis: third_party/arm-math-import.json. Also the origin of the seven sine and cosine polynomial coefficients of motion_exact_series (native/shaders/wavefront_motion.wgsl): third_party/arm-optimized-routines/math/sincosf_data.c, Copyright (c) 2018-2019, Arm Limited, MIT OR Apache-2.0 WITH LLVM-exception.
-Attribution: Copyright (c) 2018-2024, Arm Limited (scalar functions/header); Copyright (c) 2018-2019, Arm Limited (polynomial data).
+Use: Pinned source/data for the bounded WGSL native sine/cosine polynomial adapter. No linked library or unreviewed build scripts. Per-file hashes and license basis: third_party/arm-math-import.json. Also the origin of the seven sine and cosine polynomial coefficients of motion_exact_series (native/shaders/wavefront_motion.wgsl): third_party/arm-optimized-routines/math/sincosf_data.c, Copyright (c) 2018-2019, Arm Limited, MIT OR Apache-2.0 WITH LLVM-exception. Also the origin of the algorithms, polynomials and tables of ss_host_log and ss_host_exp (native/shaders/wavefront_subsurface.wgsl): logf.c, logf_data.c, expf.c and exp2f_data.c in third_party/arm-optimized-routines/math.
+Attribution: Copyright (c) 2018-2024, Arm Limited (sine/cosine functions/header); Copyright (c) 2018-2019, Arm Limited (sine/cosine polynomial data); Copyright (c) 2017-2024, Arm Limited (logf, expf and the logf data); Copyright (c) 2017-2018, Arm Limited (the expf data).
 Pinned revision: 3752b981a6f3b89b5468476a87568a29fd9e0822
 Conditions: MIT option explicitly selected from the upstream dual license. Retain the complete MIT copyright/permission grant and Arm attribution in source and substantial derived portions. CodeBrix modifications retain their Apache-2.0 notice.
 Notices: third_party/arm-optimized-routines/LICENSE, native/THIRD-PARTY-NOTICES.txt
@@ -1038,6 +1038,19 @@ third_party/arm-math-import.json. No separate native math library is linked.
 Original CodeBrix changes: Copyright (c) 2026 Jeremy Ellis and contributors.
 The independent correctly rounded Taylor diagnostic remains separate; the native
 adapter targets the observed platform scalar sinf/cosf polynomial behavior.
+
+ss_host_log and ss_host_exp in native/shaders/wavefront_subsurface.wgsl adapt the
+algorithms, polynomials and tables of logf and expf from the same Arm Optimized
+Routines v25.01 commit 3752b981a6f3b89b5468476a87568a29fd9e0822:
+  math/logf.c, math/logf_data.c, math/expf.c
+  Copyright (c) 2017-2024, Arm Limited.
+  math/exp2f_data.c
+  Copyright (c) 2017-2018, Arm Limited.
+  Selected license: MIT (from MIT OR Apache-2.0 WITH LLVM-exception).
+Complete selected copyright/permission text: ../third_party/arm-optimized-routines/LICENSE.
+Changes: the binary64 steps and tables are held in two binary32 parts using
+original CodeBrix arithmetic helpers; the error handling is left out.
+Original CodeBrix changes: Copyright (c) 2026 Jeremy Ellis and contributors.
 
 The registered shadow-stage extension adapts these files from the same pinned
 Cycles revision a456b761034dda42c32eef9f4aae0fa5a5c9f604:
@@ -101501,10 +101514,20 @@ are covered below.
      application through NuGet under their own licences. CodeBrix.WebGpu.Skia
      is written for this repository (MIT). Its licence text follows (section 4).
 
-  6. CODEBRIX.WEBGPU.GRAPHICS is written for this repository (MIT). It contains
-     no third-party code; its WGSL shaders are this repository's own (its
-     Radiance .hdr decoder follows the logic of the public-domain stb_image.h
-     HDR loader - public domain / MIT-0, no notice required). Besides
+  6. CODEBRIX.WEBGPU.GRAPHICS is written for this repository (MIT), with
+     these exceptions. Three of its tone-mapping curves follow code published
+     by others: the "ACES fitted" curve (Stephen Hill's fit, from the
+     Baking Lab project; MIT), the "ACES Narkowicz" curve (Krzysztof
+     Narkowicz; public domain CC0 or MIT) and the "Khronos PBR Neutral" curve
+     (the Khronos Group's reference; Apache License 2.0). Each is a few lines
+     of constants and arithmetic, present twice in the library: in the WGSL
+     tone-mapping shader (Lighting/EnvironmentShaders.cs) and in the managed
+     ToneMapper (Lighting/ToneMapper.cs). Their sources and licence texts are
+     in section 7 below. The rest of its WGSL shaders are this repository's
+     own. (Its Radiance .hdr decoder follows the logic of the stb_image.h HDR
+     loader. stb_image is offered under two licences, the MIT License or
+     public domain (the Unlicense); this repository uses it under the
+     public-domain choice, which asks for no notice.) Besides
      CodeBrix.WebGpu.Native it references two NuGet packages as ordinary
      package dependencies, each reaching an application through NuGet under
      its own licence (nothing of them is copied into this repository or into
@@ -101517,19 +101540,24 @@ are covered below.
      public-domain 3D models and an HDRI, listed with their credits in
      section 6 below.
 
-  7. THE SAMPLES. samples/WebGpuModelViewer and samples/WebGpuModelViewer.Android
-     (which links the desktop sample's sources and models) are not part of any
-     package. They reference the NuGet packages
-     CodeBrix.Graphics3D.Gltf2.MitLicenseForever, CodeBrix.Sdl3.ZlibLicenseForever,
-     SkiaSharp and SkiaSharp.NativeAssets.* (each under its own licence,
-     reaching the samples through NuGet), and include a few public-domain 3D
-     models, listed with their credits in section 5 below.
+  7. THE SAMPLES. samples/WebGpuModelViewer, samples/WebGpuModelViewer.Android
+     (which links the desktop sample's sources, models and fonts),
+     samples/WebGpuGraphicsDemo and samples/VenusMusicVideo are not part of any
+     package. They reference NuGet packages - CodeBrix.Graphics3D.Gltf2.MitLicenseForever,
+     CodeBrix.Sdl3.ZlibLicenseForever, SkiaSharp and SkiaSharp.NativeAssets.*,
+     CodeBrix.Imaging.Drawing.ApacheLicenseForever (or its NoSkia flavour) in
+     the graphics demo, CodeBrix.Audio.MitLicenseForever in the Venus sample -
+     each under its own licence, reaching the samples through NuGet; they
+     include a few public-domain 3D models, listed with their credits in
+     section 5 below, and fonts under the SIL Open Font License 1.1, listed in
+     section 5a.
 
   8. THE TEST PROJECTS are not part of any package. Besides the projects of
      this repository they reference xunit.v3, xunit.runner.visualstudio,
      Microsoft.NET.Test.Sdk, SilverAssertions.ApacheLicenseForever and
      SkiaSharp.NativeAssets.Linux as NuGet packages (each under its own
-     licence) and include the public-domain models and HDRI of section 6.
+     licence) and include the public-domain models and HDRI of section 6 and
+     two fonts under the SIL Open Font License 1.1 (section 6a).
 
 wgpu-native is offered under "MIT OR Apache-2.0"; this repository uses it under
 the MIT License. webgpu-headers is BSD-3-Clause. Both are compatible with this
@@ -101647,12 +101675,18 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-5. 3D models in samples/WebGpuModelViewer/Assets (CC0 1.0 Universal)
+5. 3D models in samples/WebGpuModelViewer/Assets and
+   samples/WebGpuGraphicsDemo/Assets (CC0 1.0 Universal)
    https://creativecommons.org/publicdomain/zero/1.0/
 ================================================================================
 
-The sample copies only the models it uses; each pack's own licence file sits
-beside its models.
+Each sample copies only the models it uses; each pack's own licence file sits
+beside its models. samples/WebGpuGraphicsDemo/Assets holds a subset of the
+Cube Pets and Survival Kit files listed below (cube-pets/: animal-fox,
+animal-dog, animal-cat, animal-panda, animal-bunny, animal-pig and
+Textures/colormap.png; survival-kit/: tree, tree-tall, tree-autumn, rock-a,
+rock-b, rock-c, barrel, chest, campfire-pit, fence, patch-grass-large and
+Textures/colormap.png), each pack with its licence file.
 
   Cube Pets - created and distributed by Kenney (www.kenney.nl).
     Assets/cube-pets/: animal-cat, animal-dog, animal-fox, animal-pig,
@@ -101673,6 +101707,35 @@ beside its models.
 All three packs are dedicated to the public domain under Creative Commons Zero
 (CC0): they may be used for personal, educational and commercial purposes, and
 credit is appreciated but not required. Thank you, Kenney.
+
+================================================================================
+5a. Fonts in the samples (SIL Open Font License 1.1)
+   https://openfontlicense.org
+================================================================================
+
+The samples draw their text from font files they carry (never a system font).
+They are sample assets only, never part of a package. Each font file and its
+licence file were copied unchanged from the CodeBrix.Platform.Fonts
+repositories (the licence's words unchanged; stored with LF line endings, as
+this repository stores every text file), and each OFL.txt sits beside its
+fonts:
+
+  Roboto Regular and Roboto Bold - Copyright 2011 The Roboto Project Authors
+    (https://github.com/googlefonts/roboto-classic). From
+    CodeBrix.Platform.Fonts.Roboto.
+    samples/WebGpuGraphicsDemo/Assets/fonts-roboto/,
+    samples/WebGpuModelViewer/Assets/fonts-roboto/ and
+    samples/VenusMusicVideo/assets/fonts-roboto/: Roboto-Regular.ttf,
+    Roboto-Bold.ttf. Licence: OFL.txt in each folder.
+
+  Roboto Mono Bold - Copyright 2015 The Roboto Mono Project Authors
+    (https://github.com/googlefonts/robotomono). From
+    CodeBrix.Platform.Fonts.RobotoMono (its OFL-Roboto.txt).
+    samples/WebGpuModelViewer/Assets/fonts-roboto-mono/RobotoMono-Bold.ttf.
+    Licence: samples/WebGpuModelViewer/Assets/fonts-roboto-mono/OFL.txt.
+
+The fonts are used unmodified, under their own names; the full licence text is
+in each OFL.txt.
 
 ================================================================================
 6. 3D models and an HDRI in tests/CodeBrix.WebGpu.Graphics.Tests/Assets (CC0 1.0 Universal)
@@ -101708,6 +101771,263 @@ beside its models. None of them is part of a package.
 
 All five are dedicated to the public domain under Creative Commons Zero (CC0).
 Thank you, Kenney, and thank you, Poly Haven.
+
+================================================================================
+6a. Fonts in tests/CodeBrix.WebGpu.Graphics.Tests/Assets (SIL Open Font License 1.1)
+   https://openfontlicense.org
+================================================================================
+
+The Graphics tests read two fonts from their bytes (the text tests). They are
+test assets only, never part of a package. Each font file and its licence file
+were copied unchanged from the CodeBrix.Platform.Fonts repositories (the
+licence's words unchanged; stored with LF line endings, as this repository
+stores every text file), and each OFL.txt sits beside its font:
+
+  Roboto Regular - Copyright 2011 The Roboto Project Authors
+    (https://github.com/googlefonts/roboto-classic). From
+    CodeBrix.Platform.Fonts.Roboto. Assets/fonts-roboto/Roboto-Regular.ttf.
+    Licence: Assets/fonts-roboto/OFL.txt (SIL Open Font License 1.1).
+
+  Open Sans Regular - Copyright 2020 The Open Sans Project Authors
+    (https://github.com/googlefonts/opensans), with Reserved Font Name
+    "Open Sans". From CodeBrix.Platform.Fonts.OpenSans.
+    Assets/fonts-open-sans/OpenSans-Regular.ttf. Licence:
+    Assets/fonts-open-sans/OFL.txt (SIL Open Font License 1.1).
+
+The fonts are used unmodified, under their own names; the full licence text is
+in each OFL.txt.
+
+================================================================================
+7. Tone-mapping curves in CodeBrix.WebGpu.Graphics
+   (src/CodeBrix.WebGpu.Graphics/Lighting/EnvironmentShaders.cs and
+   src/CodeBrix.WebGpu.Graphics/Lighting/ToneMapper.cs)
+================================================================================
+
+Three of the library's tone-mapping operators follow code published by others.
+Each was written out again for this library (in WGSL and in C#) from the
+published code named here; the constants and the arithmetic are theirs.
+
+  a. ToneMapOperator.AcesFitted (the WGSL function aces_fitted).
+     Source: ACES.hlsl in the Baking Lab project by MJP and David Neubelt,
+     https://github.com/TheRealMJP/BakingLab - the two colour matrices and the
+     constants of the fitted curve. That file says: "The code in this file was
+     originally written by Stephen Hill (@self_shadow), who deserves all credit
+     for coming up with this fit and implementing it."
+     License: MIT - the project's LICENSE, verbatim:
+
+MIT License
+
+Copyright (c) 2016 MJP
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+  b. ToneMapOperator.AcesNarkowicz (the WGSL function aces_narkowicz).
+     Source: Krzysztof Narkowicz, "ACES Filmic Tone Mapping Curve" (2016),
+     https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/
+     - the five constants of the curve. The author offers the code as "free to
+     use under public domain CC0 or MIT license"; this repository uses it under
+     CC0 (public domain), which asks for no notice. Credit is given gladly.
+
+  c. ToneMapOperator.KhronosPbrNeutral (the WGSL function pbr_neutral).
+     Source: PBR_Neutral/pbrNeutral.glsl in the Khronos Group's ToneMapping
+     repository, https://github.com/KhronosGroup/ToneMapping - the Khronos PBR
+     Neutral reference function. That repository is licensed under the Apache
+     License, Version 2.0 (its LICENSE.md); the function was changed here only
+     as far as translating it from GLSL into WGSL and C# required. The licence
+     text, verbatim:
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
 
 ================================================================================
 

@@ -3,11 +3,14 @@
 """Build/run the same native C++ host on Linux and Android, without a CLR."""
 import hashlib
 import json
-import os
 import subprocess
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
+import webgpu_package
 
-PACKAGE = Path(os.environ.get('CODEBRIX_WEBGPU_PACKAGE',str(Path.home()/'.nuget/packages/codebrix.webgpu.native.mitlicenseforever/1.0.300.210')))
+# The version the project files pin; a package folder of another version is refused.
+PACKAGE = webgpu_package.package()
 ADB = Path.home()/'Android/Sdk/platform-tools/adb'
 NDK = Path.home()/'Android/Sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin'
 

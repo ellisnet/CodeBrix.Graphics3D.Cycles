@@ -40,7 +40,7 @@ def main():
                 subprocess.run([str(WORK/'cycles-build/bin'/('codebrix_cycles_'+kind+'_gate')),str(prefix)],stdout=stdout,stderr=stderr,check=True,timeout=900)
             report=json.loads((folder/'stdout.txt').read_text());assert report['passed'] and report['cyclesAllocationBytesAfterCleanup']==0
             assert Path((folder/'run.library.txt').read_text().strip()).resolve()==runtime.resolve()
-            if kind=='glass_svm':assert report['originalCpuSurfaceSvm'] and report['compiledGraphs']==20 and report['closureFamilies']==7 and report['invalidCasesRejected']==17
+            if kind=='glass_svm':assert report['originalCpuSurfaceSvm'] and report['compiledGraphs']==22 and report['closureFamilies']==7 and report['invalidCasesRejected']==17
             if kind=='glass_bounce':assert report['originalCpuSurfaceIntegrator'] and report['cases']==29 and report['invalidCasesRejected']==21
             reports[kind]=report;save(out/'results.json',reports)
         if args.off_mode!='none':
@@ -49,7 +49,7 @@ def main():
                 out/'glass_render',out/('glass_render-'+args.off_mode),args.off_mode);save(out/'results.json',reports)
         assert sources==inputs() and all(sha(Path(name))==digest for name,digest in pins.items())
         status.update(complete=True,passed=True,phase='complete',inputsUnchanged=True,
-                      scope='Native single-scatter GGX refraction and glass, Fresnel reflection/transmission, TIR, mixtures and independent original-Cycles images. Multiscatter GGX glass: the typed programs of glass_svm. Thin film on the Glass BSDF and Principled remain unsupported.')
+                      scope='Native single-scatter GGX refraction and glass, Fresnel reflection/transmission, TIR, mixtures and independent original-Cycles images. Multiscatter GGX glass: the typed programs of glass_svm and one thin-film graph. Thin film on the Glass BSDF: two graphs (GGX and multiscatter GGX) in every kind, and the typed programs.')
     except Exception as error:
         status.update(complete=True,passed=False,error=repr(error));raise
     finally:save(out/'status.json',status)

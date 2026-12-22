@@ -113,7 +113,8 @@ version and this native version.
 | `CBC_CANCELLED` | 4 | the render was cancelled |
 | `CBC_NOT_READY` | 5 | wrong state (host closing, nothing rendered yet, call from a callback, color config while hosts live, an edit of a baked volume) |
 | `CBC_SMALL_BUFFER` | 6 | output buffer too small; `required` holds the size |
-| `CBC_NOT_FOUND` | 7 | **PROVISIONAL**, colour management only: a named configuration file, built-in configuration, colour space, display, view or look does not exist; the message names it and, where they fit, the valid names |
+| `CBC_NOT_FOUND` | 7 | **PROVISIONAL**: a named configuration file, built-in configuration, colour space, display, view or look (colour management), or a GPU address, does not exist; the message names it and, where they fit, the valid names |
+| `CBC_BUSY` | 8 | **PROVISIONAL**: another render is using the GPU, and the host was told not to wait ("One render on a GPU at a time") |
 
 `cbc_host_error()` copies the calling thread's last message (thread-local,
 UTF-8, at most 2,047 bytes). A successful call clears it.
@@ -331,6 +332,93 @@ property) works on every backend: Cycles denoises a WebGPU render with Open Imag
 render buffers are copied to the host) and a CPU render the same way; the Combined output is then the
 denoised image, also when denoising is switched on between two renders of one scene (see Passes for
 the noisy version and the shadow catcher passes).
+
+### Choosing a GPU (**PROVISIONAL**)
+
+A machine can have several GPUs, two of the same model among them. `cbc_host_gpus_json`
+lists the ones a WebGPU host can render on (schemaVersion 1, `gpus`), without a host:
+
+| Field | Meaning |
+| --- | --- |
+| `address` | what names the GPU: its PCI address on Linux and Windows (`0000:02:00.0`), `registry:` and Metal's registry id on an Intel Mac; null where the platform gives none (a phone, a Raspberry Pi) |
+| `name`, `driver`, `vendorId`, `deviceId` | as the driver reports them; two cards of one model differ only in `address` |
+| `kind` | `discrete`, `integrated` or `other` |
+| `drivesDisplay`, `displays` | whether a connected display runs on the GPU, and which; null when that cannot be read |
+| `automatic` | the GPU a host uses when none is named |
+
+`cbc_host_create_on_gpus` creates a host on the GPU of an address, **whether or not it
+drives a display**. `02:00.0` means `0000:02:00.0`. An address no GPU has is
+`CBC_NOT_FOUND`, and the message lists the GPUs there are.
+
+Without a name (`cbc_host_create`, or NULL or empty text) the choice is, in this order:
+a discrete GPU before an integrated one; among those, one that drives no display before
+one that does, so that a long render keeps off the GPU the desktop is using; then the
+lowest address. A GPU whose display state cannot be read counts as driving one. On a
+machine with one GPU nothing changes. The rule is `native/src/gpu_selection.h`; its test,
+with made-up GPUs, is `native/tests/gpu_selection_test.cpp`. On an Intel Mac an Intel GPU
+is still preferred to any other.
+
+The environment variable `CODEBRIX_CYCLES_GPU` names the GPU for a host that names none:
+for tools and applications that cannot be changed. It is not a diagnostic. The device
+report states the GPU in use in `webgpu.gpu`: `address`, `drivesDisplay`, `displays` and
+`choice` (why it was chosen).
+
+The text is a comma-separated list so that one scene can be rendered on several GPUs
+later. More than one address is `CBC_UNSUPPORTED` today; to use two GPUs now, create one
+host for each (hosts are independent, and each keeps its own copy of its scene in its
+GPU's memory). A Mac with Apple Silicon has one GPU: the list has one entry without an
+address, and a name is `CBC_UNSUPPORTED`. A name with a CPU backend is `CBC_INVALID`.
+
+The runtime tells which GPU an adapter is only through an opened device, so on a machine
+with several GPUs the list, and every host, opens a plain device on each for a moment. No
+work is submitted to it.
+
+Verified on Linux x64 with two identical AMD cards. The Windows code (DXGI outputs, the
+PCI address from the display kernel interface) and the Intel Mac code (Metal's
+`registryID` and `isHeadless`) are written and not yet compiled there.
+
+### One render on a GPU at a time (**PROVISIONAL**)
+
+AMD's first GCN generation (Radeon HD 7700 to 7900 and the FirePro cards of that
+time) sometimes gives a render wrong data while anything else uses the same card;
+such a render usually fails ("scheduler kernel reported invalid data"), and one
+was seen to return a wrong film without an error (native/DEVICE.md, item 303).
+So the WebGPU backend keeps Cycles' own renders apart there: a render or bake
+takes a lock on its GPU before it touches the device, and gives it back when
+everything it submitted is done. `cbc_host_gpu_lock(host, use, when_busy)`:
+
+| `use` | Renders and bakes of this host take the lock |
+| --- | --- |
+| `CBC_GPU_LOCK_AUTO` (the default) | on the GPUs above, by their PCI ids; every other GPU is shared as before |
+| `CBC_GPU_LOCK_ALWAYS` | on every GPU |
+| `CBC_GPU_LOCK_NEVER` | on none |
+
+| `when_busy` | While another render has the GPU |
+| --- | --- |
+| `CBC_GPU_BUSY_WAIT` (the default) | the call waits. It sends one `CBC_EVENT_STATUS` that starts with `Waiting for the GPU`; `cbc_host_is_rendering` reports 1; `cbc_host_cancel` and `cbc_host_destroy` end the wait (`CBC_CANCELLED`). The time limit does not count the wait |
+| `CBC_GPU_BUSY_FAIL` | the call returns `CBC_BUSY` at once, and the results of the previous render stay |
+
+- It covers every host of this process and of other processes that take the lock,
+  and each GPU by itself: two cards still render at the same time. Renders that
+  wait take turns with a program that renders one frame after another.
+- The operating system holds the lock and releases it when a process ends, a crash
+  included. On Linux it is a lock on the GPU's own entry in `/sys`, so no file is
+  created and programs of every user see it; a container sees it only if it shares
+  the host's `/sys`. For a GPU without a PCI address, and on macOS, it is a file in
+  `/tmp/codebrix-cycles-<user id>`; on Windows a file in the user's temporary folder.
+- It cannot keep other programs off the card: the desktop, a browser or a game can
+  still cause the fault. On such a card, render on a GPU that drives no display.
+- The environment variable `CODEBRIX_CYCLES_GPU_LOCK` (`auto`, `always` or `never`)
+  sets `use` for a host whose caller never called the function. It is not a diagnostic.
+- If the lock cannot be made, a host with `CBC_GPU_LOCK_ALWAYS` fails (`CBC_FAILED`);
+  with the automatic one it renders without it.
+- The device report's `gpuLock` object states `use`, `active` (whether this host's
+  renders take the lock), `whenBusy`, `lastWaitSeconds` and `problem` (why the
+  automatic lock could not be made, else null).
+
+Creating a host, which opens the device, does not take the lock. The code is
+`native/src/gpu_lock.h`; its test, which needs no GPU, is
+`native/tests/gpu_lock_test.cpp`. The Windows code is written and not yet compiled there.
 
 ## Pipeline cache
 
@@ -1006,6 +1094,8 @@ not identified.
 | `cbc_host_pipeline_cache_config` | process-wide switch and directory of the persistent WebGPU pipeline cache (`CBCPipelineCacheConfig`) |
 | `cbc_host_resolve_backend` | map a requested backend (including `CBC_HOST_GPU`) to this binary's concrete backend |
 | `cbc_host_create` | create a host (`CBCHostConfig`; `flags` **PROVISIONAL**: `CBC_HOST_PROGRESSIVE_RESULTS`) |
+| `cbc_host_gpus_json` | **PROVISIONAL**: the GPUs a WebGPU host can render on, as JSON ("Choosing a GPU") |
+| `cbc_host_create_on_gpus` | **PROVISIONAL**: create a host on a named GPU ("Choosing a GPU") |
 | `cbc_host_destroy` | remove a host, cancelling and waiting for active work |
 | `cbc_host_backend` | concrete backend of a host |
 | `cbc_host_capabilities_json` | binary or host capability report |
@@ -1053,6 +1143,7 @@ not identified.
 | `cbc_host_bake_map` | the map of a bake: triangle and coordinates per pixel, no rendering |
 | `cbc_host_subd_mesh` | replace a mesh's geometry with a subdivision cage (polygon faces) |
 | `cbc_host_render_time_limit` | wall-clock time limit of the host's later renders and bakes (0 = every sample) |
+| `cbc_host_gpu_lock` | **PROVISIONAL**: whether renders and bakes keep the GPU to themselves among Cycles renders, and what they do when it is taken ("One render on a GPU at a time") |
 | `cbc_host_texture_limit` | **PROVISIONAL**: Cycles' texture limit, the largest image side a render or bake loads (0 = every image at its size) |
 | `cbc_host_bvh_spatial_split` | **PROVISIONAL**: Cycles' BVH spatial splits (0 = off, the default) |
 | `cbc_host_tile_size` | **PROVISIONAL**: Cycles' tile size of later renders and bakes, the finished tiles kept in memory (0 = one tile, the default; "Tiled rendering") |
@@ -1085,7 +1176,7 @@ not identified.
 Callback types: `CBCEventCallback`; `CBCImageTileReadCallback` and
 `CBCReleaseCallback` (**PROVISIONAL**, "Tiled images").
 
-Enums (values are fixed): backends (above); error codes (above; 7 `CBC_NOT_FOUND` **PROVISIONAL**); value kinds
+Enums (values are fixed): backends (above); error codes (above; 7 `CBC_NOT_FOUND` and 8 `CBC_BUSY` **PROVISIONAL**); value kinds
 `CBC_VALUE_*` 0..19 (18 `CBC_VALUE_QUATERNION` and 19 `CBC_VALUE_SPHERICAL_HARMONICS_REST` are
 geometry attributes only); property flags `CBC_PROPERTY_*` (1, 2, 4, 8, 16);
 attribute domains `CBC_ATTR_MESH`..`CBC_ATTR_CURVE_KEY_NORMAL` (1..10) and flags
@@ -1093,7 +1184,8 @@ attribute domains `CBC_ATTR_MESH`..`CBC_ATTR_CURVE_KEY_NORMAL` (1..10) and flags
 `CBC_CURVE_RIBBON/THICK/THICK_LINEAR` (0..2); image formats
 `CBC_IMAGE_FLOAT`..`CBC_IMAGE_USHORT4` (1..8); tiers `CBC_TIER_AUTO/FULL/CONSERVATIVE`
 (0..2) and tier flags (1, 2, 4); pipeline cache `CBC_PIPELINE_CACHE_DEFAULT/OFF` (0, 1); events `CBC_EVENT_STATUS/PROGRESS/ERROR/FILM` (1..4; 4 **PROVISIONAL**);
-host flags `CBC_HOST_PROGRESSIVE_RESULTS` (1, **PROVISIONAL**);
+host flags `CBC_HOST_PROGRESSIVE_RESULTS` (1, **PROVISIONAL**); GPU lock `CBC_GPU_LOCK_AUTO/ALWAYS/NEVER` (0..2)
+and `CBC_GPU_BUSY_WAIT/FAIL` (0, 1) (**PROVISIONAL**);
 bake types `CBC_BAKE_COMBINED`..`CBC_BAKE_AOV_VALUE` (1..26) and bake flags (1, 2).
 
 ## Determinism

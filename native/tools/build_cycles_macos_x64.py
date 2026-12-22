@@ -24,7 +24,7 @@ deps=importlib.util.module_from_spec(spec);spec.loader.exec_module(deps)
 sha,save,tool=deps.sha,deps.save,deps.tool
 WORK=REPO/'native/work/macos/osx-x64/host'
 RUNTIME_NAME='libcodebrix_wgpu.dylib'
-# CodeBrix.WebGpu.Native.MitLicenseForever 1.0.300.210, runtimes/osx-x64/native.
+# CodeBrix.WebGpu.Native.MitLicenseForever (tools/webgpu_package.py has the version), runtimes/osx-x64/native.
 RUNTIME_SHA256='840a106d54fe479c255ecb98d51cee192a9044c3d0411fc1535f9ff0b8abbb82'
 # The Linux host-gate list (host_gate.py), plus the WGSL device gates.
 HOST_TARGETS=['codebrix_cycles_host',*['codebrix_host_'+n for n in ['cpu_test','gpu_test','reload_test','concurrency_test','tier_test',

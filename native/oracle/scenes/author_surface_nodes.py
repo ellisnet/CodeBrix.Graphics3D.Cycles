@@ -74,6 +74,25 @@ def raycast_material(handle, local):
     return shader(handle, nodes, connect)
 
 
+def invalid_ray_material(handle, local, socket):
+    """A Raycast node whose linked Direction or Position has an infinite x where the shading point's x is positive: Cycles'
+    intersection_ray_valid (kernel/bvh/util.h) rejects those rays, so the node reports no hit there."""
+    return shader(handle, [{'handle': 'geo', 'type': 'geometry', 'set': {}},
+                           {'handle': 'x', 'type': 'separate_xyz', 'set': {}},
+                           {'handle': 'positive', 'type': 'math', 'set': {'math_type': 'maximum', 'value2': 0.0}},
+                           {'handle': 'large', 'type': 'math', 'set': {'math_type': 'multiply', 'value2': 3e+38}},
+                           {'handle': 'infinite', 'type': 'math', 'set': {'math_type': 'multiply', 'value2': 3e+38}},
+                           {'handle': 'v', 'type': 'combine_xyz', 'set': {'y': -1.0 if socket == 'Direction' else 0.2, 'z': 0.35 if socket == 'Direction' else 0.9}},
+                           {'handle': 'ray', 'type': 'raycast', 'set': {'length': 2.5, 'only_local': local}},
+                           {'handle': 'half', 'type': 'math', 'set': {'math_type': 'multiply', 'value2': 0.3}},
+                           {'handle': 'c', 'type': 'combine_xyz', 'set': {'y': 0.4}},
+                           {'handle': 'd', 'type': 'diffuse_bsdf', 'set': {'roughness': 0.2}}],
+                  [['geo', 'Position', 'x', 'Vector'], ['x', 'X', 'positive', 'Value1'], ['positive', 'Value', 'large', 'Value1'],
+                   ['large', 'Value', 'infinite', 'Value1'], ['infinite', 'Value', 'v', 'X'], ['v', 'Vector', 'ray', socket],
+                   ['ray', 'Is Hit', 'c', 'X'], ['ray', 'Hit Distance', 'half', 'Value1'], ['half', 'Value', 'c', 'Z'],
+                   ['c', 'Vector', 'd', 'Color'], ['d', 'BSDF', 'output', 'Surface']])
+
+
 def radial_material(handle, sides, roundness, normalize):
     return shader(handle, [{'handle': 'geo', 'type': 'geometry', 'set': {}},
                            {'handle': 'rt', 'type': 'radial_tiling', 'set': {'r_gon_sides': sides, 'r_gon_roundness': roundness, 'use_normalize': normalize}},
@@ -636,7 +655,23 @@ def node_scenes():
         [component_bump_material('component-bump')], strips('panel', 'component-bump', [0, 1, 2, -1, 3]))
     out['image-missing.json'] = image_missing()
     out.update(bump_emission_scenes())
+    out['white-noise-multiply-add.json'] = scene(
+        'surface-nodes/white-noise-multiply-add', 'White Noise Texture nodes whose W input is a Math Multiply Add of the position '
+        '(x times 0.6 plus 0.2, rounded twice as in the pinned kernel): 1D on the left panel, 4D with an unlinked Vector on the right; '
+        'the hash shows the last bit of W',
+        [white_noise_material('noise-1d', '1D'), white_noise_material('noise-4d', '4D')],
+        quad('panel-a', 'noise-1d', [(-3.6, -2, 1), (-0.2, -2, 1), (-0.2, 1.5, 1), (-3.6, 1.5, 1)]) +
+        quad('panel-b', 'noise-4d', [(0.2, -2, 1), (3.6, -2, 1), (3.6, 1.5, 1), (0.2, 1.5, 1)]))
     return out
+
+
+def white_noise_material(handle, dimensions):
+    return shader(handle, [{'handle': 'geo', 'type': 'geometry'}, {'handle': 'sep', 'type': 'separate_xyz'},
+                           {'handle': 'm', 'type': 'math', 'set': {'math_type': 'multiply_add', 'value2': 0.6, 'value3': 0.2}},
+                           {'handle': 'wn', 'type': 'white_noise_texture', 'set': {'dimensions': dimensions}},
+                           {'handle': 'd', 'type': 'diffuse_bsdf', 'set': {'roughness': 0.0}}],
+                  [['geo', 'Position', 'sep', 'Vector'], ['sep', 'X', 'm', 'Value1'], ['m', 'Value', 'wn', 'W'],
+                   ['wn', 'Color', 'd', 'Color'], ['d', 'BSDF', 'output', 'Surface']])
 
 
 def scenes():
@@ -660,6 +695,10 @@ def scenes():
     out['raycast.json'] = scene('surface-nodes/raycast', 'Raycast node: hit distance and hit normal along the shading normal, and an only_local ray into a box',
                                 [raycast_material('ray-sphere', False), raycast_material('ray-box', True)],
                                 sphere('sphere', 'ray-sphere', (1.6, -0.9, 0.4), 1.0)+box('box', 'ray-box', (-1.4, -1.0, 0.5), (1.6, 1.8, 1.4)))
+    out['raycast-invalid-ray.json'] = scene('surface-nodes/raycast-invalid-ray', 'Raycast node whose linked Direction (a sphere) or Position (a box, only_local) '
+                                            'has an infinite x on the half with positive x: no hit there',
+                                            [invalid_ray_material('ray-direction', False, 'Direction'), invalid_ray_material('ray-position', True, 'Position')],
+                                            sphere('sphere', 'ray-direction', (0.3, -0.9, 0.4), 1.0)+box('box', 'ray-position', (-1.4, 0.4, 0.5), (1.6, 1.8, 1.4)))
     out['radial-tiling.json'] = scene('surface-nodes/radial-tiling', 'Radial Tiling node: a regular rounded pentagon (normalized) and an irregular 3.5-gon',
                                       [radial_material('rt-regular', 5.0, 0.3, True), radial_material('rt-irregular', 3.5, 0.6, False)],
                                       quad('panel-a', 'rt-regular', [(-3.6, -2, 1), (-0.2, -2, 1), (-0.2, 1.5, 1), (-3.6, 1.5, 1)])+

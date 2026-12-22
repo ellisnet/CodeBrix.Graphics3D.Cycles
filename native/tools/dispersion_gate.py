@@ -12,6 +12,7 @@ from pathlib import Path
 from build import REPO, WORK, PACKAGE
 from device_gate import sha, save
 from render_gate import inputs
+import webgpu_package
 
 
 KINDS = ['dispersion_svm', 'dispersion_bounce', 'dispersion_bounce2', 'dispersion_mnee', 'dispersion_render']
@@ -33,6 +34,8 @@ def main():
     reports = {}
     kinds = args.kind or KINDS
     try:
+        if args.skip_build:
+            webgpu_package.require_current_build(WORK/'cycles-build')
         if not args.skip_build:
             status['phase'] = 'build'
             save(out/'status.json', status)

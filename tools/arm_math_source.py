@@ -14,7 +14,8 @@ def verify():
         raise RuntimeError('Unreviewed scalar-math license selection')
     base = ROOT/'third_party/arm-optimized-routines'
     expected = {row['path']:row for row in manifest['files']}
-    required = {'LICENSE', 'math/sinf.c', 'math/cosf.c', 'math/sincosf.h', 'math/sincosf_data.c'}
+    required = {'LICENSE', 'math/sinf.c', 'math/cosf.c', 'math/sincosf.h', 'math/sincosf_data.c',
+                'math/logf.c', 'math/logf_data.c', 'math/expf.c', 'math/exp2f_data.c'}
     # Manifest paths use '/' on every host (as_posix is str() on Linux and macOS).
     actual = {p.relative_to(base).as_posix() for p in base.rglob('*') if p.is_file()}
     if set(expected) != required or actual != required:

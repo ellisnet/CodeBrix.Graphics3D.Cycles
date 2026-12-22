@@ -97,7 +97,7 @@ def main():
             elif name == 'compaction-guard':
                 assert report['malformedCasesRejected'] == 1 and report['cases'] == 0
             elif name == 'world-regression':
-                assert report['originalCpuVolumeIntegrator'] and report['cases'] == 121 and report['invalidCasesRejected'] == 18
+                assert report['originalCpuVolumeIntegrator'] and report['cases'] == 123 and report['invalidCasesRejected'] == 18
             else:
                 assert report['independentCpuImage'] and report['repeatBitwiseIdentical']
                 assert report['volumeTransmitEvents'] > 0 and report['volumeScatterEvents'] > 0

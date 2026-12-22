@@ -109,6 +109,10 @@ public class NativeHeaderConstantMatching
         { "CBC_NOT_READY", (long)NativeStatus.NotReady },
         { "CBC_SMALL_BUFFER", (long)NativeStatus.SmallBuffer },
         { "CBC_NOT_FOUND", (long)NativeStatus.NotFound },
+        { "CBC_BUSY", (long)NativeStatus.Busy },
+        { "CBC_GPU_LOCK_AUTO", (long)GpuLockUse.Automatic },
+        { "CBC_GPU_LOCK_ALWAYS", (long)GpuLockUse.Always },
+        { "CBC_GPU_LOCK_NEVER", (long)GpuLockUse.Never },
         { "CBC_VALUE_UNSUPPORTED", (long)ValueKind.Unsupported },
         { "CBC_VALUE_BOOLEAN", (long)ValueKind.Boolean },
         { "CBC_VALUE_INT", (long)ValueKind.Int },
@@ -156,7 +160,7 @@ public class NativeHeaderConstantMatching
         Type[] enums = [typeof(Backend), typeof(AttributeValue), typeof(AttributeDomain), typeof(AttributeFlags),
                         typeof(ImageFormat), typeof(PipelineTier), typeof(PipelineTierFlags), typeof(PipelineCacheMode), typeof(NativeStatus),
                         typeof(ValueKind), typeof(PropertyFlags), typeof(RenderEventKind), typeof(CurveShape), typeof(BakeType), typeof(BakeFlags),
-                        typeof(HostFlags)];
+                        typeof(HostFlags), typeof(GpuLockUse)];
         int flagNoneMembers = 5; // AttributeFlags.None, PipelineTierFlags.None, PropertyFlags.None, BakeFlags.None and HostFlags.None have no header constant.
         int nonEnumConstants = 1; // CBC_HOST_ABI is checked against CyclesVersion.ExpectedAbi.
 

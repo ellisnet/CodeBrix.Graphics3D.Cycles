@@ -94,10 +94,24 @@ fn emitter_asin(value:f32)->f32{
     var result=trig_mul(z,polynomial);if(reduce){result=trig_coeff(vec2<f32>(1.5707963705062866,-4.3711390001862426e-8),-2.0*result);}
     let answer=rounded_add(result.x,result.y);return select(answer,-answer,value<0.0);
 }
+//#if LIGHT_AREA
+// `klight->area.normalize_spread > 0` (light/area.h), on the stored bits: the default spread's 1.0f / (FLT_MAX - pi / 2)
+// is the subnormal number 0x00200000, which a device that flushes subnormal operands reads as zero (native/DEVICE.md,
+// item 240). Positive, not zero and not a NaN.
+fn area_spread_on(light:u32)->bool{let bits=load_word(light+L_area_normalize_spread);return bits!=0u&&bits<=0x7f800000u;}
+// (tan_half_spread - tan_a) * normalize_spread (area_light_spread_attenuation). A subnormal factor is taken as its integer
+// mantissa times 2^-149: the product scaled by 2^-64 before and 2^-85 after (powers of two read at run time, so that no
+// compiler folds them into a subnormal constant), the same single rounding.
+fn area_spread_product(x:f32,light:u32)->f32{let bits=load_word(light+L_area_normalize_spread);
+    if((bits&0x7f800000u)!=0u){return x*bitcast<f32>(bits);}
+    return ((x*bitcast<f32>(rounded_steps(0x1f800000u)))*f32(bits&0x7fffffu))*bitcast<f32>(rounded_steps(0x15000000u));}
+//#endif
 struct AreaRegion {P:vec3<f32>,U:vec3<f32>,V:vec3<f32>,len_u:f32,len_v:f32,rectangle:bool,valid:bool}
 fn area_region(light:u32,P:vec3<f32>)->AreaRegion{
     var r=AreaRegion(heap_vec3(light+L_co),heap_vec3(light+L_area_axis_u),heap_vec3(light+L_area_axis_v),heap_float(light+L_area_len_u),heap_float(light+L_area_len_v),heap_float(light+L_area_invarea)>0.0,true);
-    if(heap_float(light+L_area_normalize_spread)<=0.0){return r;}
+//#if LIGHT_AREA else     if(heap_float(light+L_area_normalize_spread)<=0.0){return r;}
+    if(!area_spread_on(light)){return r;}
+//#endif
     // area_light_spread_clamp_light in the pinned association, every product rounded before its sum (rounded_dot,
     // rounded_add, rounded_add3: the oracle kernels' -ffp-contract=off order), so no driver contraction changes it.
     let N=heap_vec3(light+L_area_dir);let t=rounded_dot(N,P-r.P);let closest=rounded_add3(P,-(t*N));
@@ -390,10 +404,10 @@ fn area_evaluate(light:u32,origin:vec3<f32>,direction:vec3<f32>,distance:f32,ran
         let invarea=heap_float(light+L_area_invarea);let spread=heap_float(light+L_area_tan_half_spread);
         let round=invarea<0.0&&heap_float(light+L_area_len_u)==0.0&&heap_float(light+L_area_len_v)==0.0;
         if(!round&&rounded_dot(N,origin-center)*spread!=0.0){return out;}
-        out.P=center;out.D=direction;out.t=distance;out.eval_fac=EMITTER_INV_PI*abs(invarea);let normalization=heap_float(light+L_area_normalize_spread);
-//#if LIGHT_NAN_DIRECTION else         if(normalization>0.0){let tangent=length(cross(-out.D,N))/dot(-out.D,N);out.eval_fac*=max((spread-tangent)*normalization,0.0);}
+        out.P=center;out.D=direction;out.t=distance;out.eval_fac=EMITTER_INV_PI*abs(invarea);
+//#if LIGHT_NAN_DIRECTION else         if(area_spread_on(light)){let tangent=length(cross(-out.D,N))/dot(-out.D,N);out.eval_fac*=max(area_spread_product(spread-tangent,light),0.0);}
         // A hit with a spread of zero: the attenuation is pi where the ray's tangent to the light's normal is at most 1e-5.
-        if(normalization>0.0){let tangent=length(cross(-out.D,N))/dot(-out.D,N);var attenuation=max((spread-tangent)*normalization,0.0);
+        if(area_spread_on(light)){let tangent=length(cross(-out.D,N))/dot(-out.D,N);var attenuation=max(area_spread_product(spread-tangent,light),0.0);
             if(spread==0.0){attenuation=select(EMITTER_PI,0.0,tangent>1e-5);}out.eval_fac*=attenuation;}
 //#endif
         out.valid=out.eval_fac>0.0;return out;
@@ -401,7 +415,9 @@ fn area_evaluate(light:u32,origin:vec3<f32>,direction:vec3<f32>,distance:f32,ran
 //#endif
     if(sample_coord&&dot(center-origin,N)>0.0){return out;}
     let region=area_region(light,origin);if(!region.valid){return out;}
-    out.P=region.P;let spread=heap_float(light+L_area_tan_half_spread);let normalization=heap_float(light+L_area_normalize_spread);
+//#if LIGHT_AREA else     out.P=region.P;let spread=heap_float(light+L_area_tan_half_spread);let normalization=heap_float(light+L_area_normalize_spread);
+    out.P=region.P;let spread=heap_float(light+L_area_tan_half_spread);let spread_on=area_spread_on(light);
+//#endif
     if(region.rectangle){let rect=area_rectangle(origin,region,random,sample_coord);out.P=rect.P;out.pdf=rect.pdf;}
     else if(spread==0.0){out.pdf=1.0;}
 //#if LIGHT_AREA_OVERFLOW else     else{if(sample_coord){let disk=emitter_disk(random);out.P+=region.U*(region.len_u*0.5*disk.x)+region.V*(region.len_v*0.5*disk.y);}
@@ -410,11 +426,15 @@ fn area_evaluate(light:u32,origin:vec3<f32>,direction:vec3<f32>,distance:f32,ran
         out.pdf=(4.0*EMITTER_INV_PI)/(region.len_u*region.len_v);}
     out.D=direction;out.t=distance;if(sample_coord){let ray=emitter_normalize_len(out.P-origin);out.D=ray.xyz;out.t=ray.w;}
     out.eval_fac=EMITTER_INV_PI*abs(heap_float(light+L_area_invarea));
-    if(normalization>0.0){let tangent=length(cross(-out.D,N))/dot(-out.D,N);var attenuation=max((spread-tangent)*normalization,0.0);
+//#if LIGHT_AREA else     if(normalization>0.0){let tangent=length(cross(-out.D,N))/dot(-out.D,N);var attenuation=max((spread-tangent)*normalization,0.0);
+    if(spread_on){let tangent=length(cross(-out.D,N))/dot(-out.D,N);var attenuation=max(area_spread_product(spread-tangent,light),0.0);
+//#endif
         if(spread==0.0){attenuation=select(EMITTER_PI,0.0,tangent>1e-5);}out.eval_fac*=attenuation;}
     if(!region.rectangle&&spread>0.0){let cosine=dot(N,-out.D);out.pdf*=select(0.0,out.t*out.t/cosine,cosine>0.0);}
     if(out.eval_fac<=0.0){return out;}
-    if(sample_coord&&normalization>0.0){let plane=out.P-center;let u=dot(plane,heap_vec3(light+L_area_axis_u));let v=dot(plane,heap_vec3(light+L_area_axis_v));
+//#if LIGHT_AREA else     if(sample_coord&&normalization>0.0){let plane=out.P-center;let u=dot(plane,heap_vec3(light+L_area_axis_u));let v=dot(plane,heap_vec3(light+L_area_axis_v));
+    if(sample_coord&&spread_on){let plane=out.P-center;let u=dot(plane,heap_vec3(light+L_area_axis_u));let v=dot(plane,heap_vec3(light+L_area_axis_v));
+//#endif
         let eu=(0.5+1e-7)*heap_float(light+L_area_len_u)+1e-6;let ev=(0.5+1e-7)*heap_float(light+L_area_len_v)+1e-6;
         if(heap_float(light+L_area_invarea)<0.0){if((u/eu)*(u/eu)+(v/ev)*(v/ev)>1.0){return out;}}
         else if(abs(u)>eu||abs(v)>ev){return out;}

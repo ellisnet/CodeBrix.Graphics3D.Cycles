@@ -29,7 +29,7 @@
 #include <numeric>
 using namespace ccl;
 using namespace wavefront_test;
-struct Metrics {uint64_t inside_highlights=0,highlights=0,cases=0,guards=0,paths=0,lamp_hits=0,continued=0,terminated=0,exact=0,numeric=0,film=0,strict=0;double maximum=0;};
+struct Metrics {uint64_t inside_highlights=0,highlights=0,cases=0,guards=0,paths=0,lamp_hits=0,continued=0,terminated=0,exact=0,numeric=0,film=0,strict=0,default_spread=0,other_spread=0;double maximum=0;};
 static void numeric(float actual,float expected,Metrics &m,const std::string &where){
   const double error=std::abs(double(actual)-expected);m.numeric++;m.maximum=std::max(m.maximum,error);m.strict+=error>1e-7+1e-7*std::abs(double(expected));
   require(std::isfinite(actual)&&std::isfinite(expected)&&error<=5e-5+2e-4*std::abs(double(expected)),where+" got="+std::to_string(actual)+" expected="+std::to_string(expected));
@@ -219,6 +219,30 @@ int main(int argc,char **argv){TaskScheduler::init(1);int status=0;try{
       numeric(highlight(normal,make_float3(output[at+12],output[at+13],output[at+14])),highlight(normal,make_float3(e[0],e[1],e[2])),metrics,
               "Emitter sphere highlight sample="+std::to_string(i));metrics.highlights++;}
     require(metrics.highlights>=10,"Insufficient sphere light highlight checks");require(inside_highlights>=1,"No highlight check inside a sphere light");metrics.inside_highlights=inside_highlights;
+    // The spread attenuation of the two area lights with a spread (native/DEVICE.md, item 240). AreaLight::copy_to_kernel:
+    // `tan_half_spread = spread == M_PI_F ? FLT_MAX : tanf(half_spread)` and `normalize_spread = 1.0f / (tan_half_spread -
+    // half_spread)`, for the default spread the subnormal 0x00200000; area_light_eval: `if (klight->area.normalize_spread >
+    // 0)` then `ls->eval_fac *= area_light_spread_attenuation(...)`, `max((tan_half_spread - tan_a) * normalize_spread,
+    // 0.0f)`, which is FLT_MAX * 2^-128 = 0.99999994 for every tangent below 2^103 (kernel/light/area.h). The default
+    // spread's eval_fac is therefore M_1_PI_F * invarea * 0.99999994 on the CPU, and the device's must equal it bit for bit
+    // (the tangent's rounding cannot reach it). The other spread (0.8): the CPU's eval_fac follows the same formula from
+    // its own direction (tan_angle(-D, Ng), within the gate's numeric criterion), and the device's is judged against it above.
+    unsigned default_spread=0,other_spread=0;
+    for(unsigned i=0;i<count;i++){const auto at=i*12;if(!expected[at])continue;
+      const unsigned prim=unsigned(expected[at+10]);if(prim>=d.light_records.size()||d.light_records[prim].type!=LIGHT_AREA)continue;
+      const auto &area=d.light_records[prim].area;if(!(area.tan_half_spread>0.0f)||area.len_u==0.0f||area.len_v==0.0f)continue;
+      const float unattenuated=M_1_PI_F*std::fabs(area.invarea);const std::string where=" sample="+std::to_string(i);
+      if(area.tan_half_spread==FLT_MAX){
+        uint32_t bits;std::memcpy(&bits,&area.normalize_spread,4);require(bits==0x00200000u,"Default spread normalization is not the pinned subnormal");
+        const volatile float attenuation=(FLT_MAX-0.0f)*area.normalize_spread;require(attenuation==0.99999994f,"Default spread attenuation");
+        require(expected[at+9]==unattenuated*attenuation,"CPU default spread eval_fac"+where);
+        require(std::memcmp(&output[at+17],&expected[at+9],4)==0,"Default spread eval_fac differs from the CPU's bit for bit"+where+" got="+std::to_string(output[at+17])+" expected="+std::to_string(expected[at+9]));
+        default_spread++;}
+      else{require(area.normalize_spread>=FLT_MIN,"Spread normalization");
+        const float3 D=make_float3(expected[at+4],expected[at+5],expected[at+6]);const float3 Ng=make_float3(area.dir.x,area.dir.y,area.dir.z);
+        const float pinned=unattenuated*std::max((area.tan_half_spread-tan_angle(-D,Ng))*area.normalize_spread,0.0f);
+        require(std::abs(double(expected[at+9])-pinned)<=5e-5+2e-4*std::abs(double(pinned)),"CPU spread attenuation"+where);other_spread++;}}
+    require(default_spread>=100&&other_spread>=10,"Insufficient spread attenuation checks");metrics.default_spread=default_spread;metrics.other_spread=other_spread;
 #endif
     require(valid>100,"Insufficient valid emitter samples");metrics.paths=count;metrics.lamp_hits=valid;
 #ifdef CODEBRIX_TRIANGLE_LIGHT_GATE
@@ -297,5 +321,5 @@ int main(int argc,char **argv){TaskScheduler::init(1);int status=0;try{
   }
   require(stats.mem_used==0,"Emitter test leaked allocations");std::ofstream(std::string(argv[1])+".library.txt")<<d.gpu.library_path;
   if(exchange_only)std::cout<<"{\"passed\":true,\"sceneExchangeOnly\":\""<<(reference_policy::prepare_only()?"dump":"reference")<<"\",\"cyclesAllocationBytesAfterCleanup\":"<<stats.mem_used<<"}\n";
-  else std::cout<<std::setprecision(17)<<"{\"passed\":true,\"samples\":"<<metrics.paths<<",\"guardCases\":"<<metrics.guards<<",\"valid\":"<<metrics.lamp_hits<<",\"sphereHighlightChecks\":"<<metrics.highlights<<",\"sphereInsideHighlightChecks\":"<<metrics.inside_highlights<<",\"numericChecks\":"<<metrics.numeric<<",\"strictDifferences\":"<<metrics.strict<<",\"maximumAbsoluteError\":"<<metrics.maximum<<",\"cyclesAllocationBytesAfterCleanup\":"<<stats.mem_used<<"}\n";
+  else std::cout<<std::setprecision(17)<<"{\"passed\":true,\"samples\":"<<metrics.paths<<",\"guardCases\":"<<metrics.guards<<",\"valid\":"<<metrics.lamp_hits<<",\"sphereHighlightChecks\":"<<metrics.highlights<<",\"sphereInsideHighlightChecks\":"<<metrics.inside_highlights<<",\"defaultSpreadExactChecks\":"<<metrics.default_spread<<",\"otherSpreadChecks\":"<<metrics.other_spread<<",\"numericChecks\":"<<metrics.numeric<<",\"strictDifferences\":"<<metrics.strict<<",\"maximumAbsoluteError\":"<<metrics.maximum<<",\"cyclesAllocationBytesAfterCleanup\":"<<stats.mem_used<<"}\n";
 }catch(const std::exception &error){std::cerr<<error.what()<<'\n';status=1;}TaskScheduler::exit();return status;}

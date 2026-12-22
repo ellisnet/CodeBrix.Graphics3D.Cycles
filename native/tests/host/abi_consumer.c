@@ -256,6 +256,9 @@ int main(int argc, char **argv) {
     CHECK(cbc_host_render_time_limit(host, .25)); CBCRenderConfig long_render = {sizeof(long_render), W, H, 1000000, {0}};
     CHECK(cbc_host_render(host, &long_render, film_b, FLOATS)); render_count++;
     for (unsigned i = 0; i < FLOATS; ++i) REQUIRE(isfinite(film_b[i]));
+    REQUIRE(cbc_host_gpu_lock(host, 3, CBC_GPU_BUSY_WAIT) == CBC_INVALID && cbc_host_gpu_lock(host, CBC_GPU_LOCK_ALWAYS, 2) == CBC_INVALID);
+    REQUIRE(cbc_host_gpu_lock(12345, CBC_GPU_LOCK_ALWAYS, CBC_GPU_BUSY_WAIT) == CBC_INVALID);
+    CHECK(cbc_host_gpu_lock(host, CBC_GPU_LOCK_ALWAYS, CBC_GPU_BUSY_WAIT));
     CHECK(cbc_host_render_time_limit(host, 0)); render(film_b); if (!gpu) REQUIRE(same(film_b, base)); api_reach++;
     REQUIRE(cbc_host_set_string(host, film, "display_pass", "normal") == CBC_INVALID); text(film, "display_pass", "combined");
     value = 1; REQUIRE(cbc_host_set_ints(host, film, "show_active_pixels", &value, 1) == CBC_INVALID);

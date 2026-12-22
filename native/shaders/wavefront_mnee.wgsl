@@ -1274,7 +1274,7 @@ fn mn_staged_sample(at:u32)->NativeLightSample{
 // area_rectangle (wavefront_emitters.wgsl), every sum, product and quotient in the oracle's order.
 fn mn_area_region(light:u32,P:vec3<f32>,start:vec3<f32>)->AreaRegion{
     var r=AreaRegion(start,heap_vec3(light+L_area_axis_u),heap_vec3(light+L_area_axis_v),heap_float(light+L_area_len_u),heap_float(light+L_area_len_v),heap_float(light+L_area_invarea)>0.0,true);
-    if(heap_float(light+L_area_normalize_spread)<=0.0){return r;}
+    if(!area_spread_on(light)){return r;}
     let N=heap_vec3(light+L_area_dir);let t=rounded_dot(N,mn_sub(P,r.P));let closest=mn_sub(P,t*N);
     let spread=t*heap_float(light+L_area_tan_half_spread);let su=rounded_dot(r.U,mn_sub(closest,r.P));let sv=rounded_dot(r.V,mn_sub(closest,r.P));
     let round= !r.rectangle&&r.len_u==r.len_v;var sample_spread=spread==0.0;
@@ -1308,7 +1308,7 @@ fn mn_area_region(light:u32,P:vec3<f32>,start:vec3<f32>)->AreaRegion{
 // area_light_eval<false>(klight, ray_P, &ls->P, ls, rand, sample_coord): pdf, eval_fac and, with sample_coord, the
 // new point, direction and distance. A rejected region leaves the sample as it was (false).
 fn mn_area_eval(ls:ptr<function,MnLight>,light:u32,ray_P:vec3<f32>,random:vec2<f32>,sample_coord:bool)->bool{
-    let N=heap_vec3(light+L_area_dir);let spread=heap_float(light+L_area_tan_half_spread);let normalization=heap_float(light+L_area_normalize_spread);
+    let N=heap_vec3(light+L_area_dir);let spread=heap_float(light+L_area_tan_half_spread);
     let region=mn_area_region(light,ray_P,(*ls).P);if(!region.valid){return false;}
     var P=region.P;
     if(region.rectangle){let rect=area_rectangle(ray_P,region,random,sample_coord);P=rect.P;(*ls).pdf=rect.pdf;}
@@ -1319,10 +1319,10 @@ fn mn_area_eval(ls:ptr<function,MnLight>,light:u32,ray_P:vec3<f32>,random:vec2<f
     }
     if(sample_coord){(*ls).P=P;let ray=mn_safe_normalize_len(mn_sub(P,ray_P));(*ls).D=ray.xyz;(*ls).t=ray.w;}
     (*ls).eval_fac=0.31830987334251404*abs(heap_float(light+L_area_invarea));
-    if(normalization>0.0){
+    if(area_spread_on(light)){
         // area_light_spread_attenuation with tan_angle(-D, Ng) = len(cross(-D, Ng)) / dot(-D, Ng).
         let tan_a=rounded_divide(mn_len(rounded_cross(-(*ls).D,N)),rounded_dot(-(*ls).D,N));
-        var attenuation=max(rounded_add(spread,-tan_a)*normalization,0.0);if(spread==0.0){attenuation=select(3.1415927410125732,0.0,tan_a>1e-5);}
+        var attenuation=max(area_spread_product(rounded_add(spread,-tan_a),light),0.0);if(spread==0.0){attenuation=select(3.1415927410125732,0.0,tan_a>1e-5);}
         (*ls).eval_fac*=attenuation;
     }
     if(!region.rectangle&&spread>0.0){let cosine=rounded_dot(N,-(*ls).D);(*ls).pdf*=select(0.0,rounded_divide((*ls).t*(*ls).t,cosine),cosine>0.0);}
@@ -1340,7 +1340,7 @@ fn mn_area_sample(index:u32,sd:SurfaceData,selection:LightSelection)->NativeLigh
     if(heap_float(light+L_area_len_u)==0.0||heap_float(light+L_area_len_v)==0.0){return ls;}
 //#endif
     var m:MnLight;m.P=co;if(!mn_area_eval(&m,light,sd.P,random.xy,true)){return ls;}
-    if(heap_float(light+L_area_normalize_spread)>0.0){
+    if(area_spread_on(light)){
         let inplane=mn_sub(m.P,co);let u=rounded_dot(inplane,heap_vec3(light+L_area_axis_u));let v=rounded_dot(inplane,heap_vec3(light+L_area_axis_v));
         let eu=rounded_add(0.50000011920928955*heap_float(light+L_area_len_u),1e-6);let ev=rounded_add(0.50000011920928955*heap_float(light+L_area_len_v),1e-6);
         if(heap_float(light+L_area_invarea)<0.0){let a=rounded_divide(u,eu);let b=rounded_divide(v,ev);if(rounded_add(a*a,b*b)>1.0){return ls;}}

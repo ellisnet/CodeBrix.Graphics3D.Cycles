@@ -41,7 +41,7 @@ const std::vector<ShaderFeatureName> &shader_feature_names(){
     {"LIGHT_AREA",SF_LIGHT_AREA},{"MOTION_OBJECT",SF_MOTION_OBJECT},{"MOTION_CAMERA",SF_MOTION_CAMERA},
     {"LIGHT_TRIANGLE",SF_LIGHT_TRIANGLE},{"LIGHT_BACKGROUND",SF_LIGHT_BACKGROUND},{"LIGHT_NEE",SF_LIGHT_NEE},
     {"LIGHT_TREE",SF_LIGHT_TREE},{"LIGHT_LINKING",SF_LIGHT_LINKING},{"LIGHT_SELECT",SF_LIGHT_SELECT},
-    {"SHADOW_CATCHER",SF_SHADOW_CATCHER},{"SHADOW_LINKING",SF_SHADOW_LINKING},{"MNEE",SF_MNEE},{"MNEE_ENTRIES",SF_MNEE_ENTRIES},{"BACKGROUND_SAMPLE_ENTRY",SF_BACKGROUND_SAMPLE_ENTRY},{"VOLUME_SHADOW",SF_VOLUME_SHADOW},{"VOLUME_LIGHT",SF_VOLUME_LIGHT},{"VOLUME_PHASES",SF_VOLUME_PHASES},{"PHASE_FOURNIER_FORAND",SF_PHASE_FOURNIER_FORAND},{"PHASE_RAYLEIGH",SF_PHASE_RAYLEIGH},{"PHASE_DRAINE",SF_PHASE_DRAINE},{"PHASE_MIE",SF_PHASE_MIE},{"VL_RECORD",SF_VOLUME_LIGHT|SF_VOLUME_PHASES|SF_VOLUME_HETEROGENEOUS},{"PHASE_STAGE",SF_VOLUME_PHASES|SF_VOLUME_HETEROGENEOUS},{"VL_SAMPLING",SF_VOLUME_LIGHT|SF_VOLUME_HETEROGENEOUS},{"SVM_NODE_VOLUME_COEFFICIENTS",SF_NODE_VOLUME_COEFFICIENTS},{"SVM_NODE_PRINCIPLED_VOLUME",SF_NODE_PRINCIPLED_VOLUME},{"VOLUME_EMISSION",SF_VOLUME_EMISSION},{"SUBSURFACE",SF_SUBSURFACE},{"FILM_MOTION_DEFORM",SF_FILM_MOTION_DEFORM},{"SUBSURFACE_ENTRY",SF_SUBSURFACE_ENTRY},{"PHASE_HG",SF_VOLUME_LIGHT|SF_SUBSURFACE_ENTRY},{"VP_MATH",SF_VOLUME_PHASES|SF_SUBSURFACE|SF_SUBSURFACE_ENTRY|SF_VOLUME_LIGHT|SF_BSDF_HAIR_CHIANG},{"VP_ALLOC",SF_VOLUME_PHASES|SF_NODE_VOLUME_COEFFICIENTS|SF_NODE_PRINCIPLED_VOLUME},{"RAYTRACE_ANY",SF_NODE_RAYTRACE|SF_SUBSURFACE_ENTRY|SF_SUBSURFACE_DISK_ENTRY},{"RAYTRACE_LOCAL",SF_NODE_BEVEL|SF_NODE_RAYCAST|SF_SUBSURFACE_ENTRY|SF_SUBSURFACE_DISK_ENTRY},{"DEBUG_OUTPUT",SF_DEBUG_OUTPUT},{"DRIVER_CACHE_SALT",SF_DRIVER_CACHE_SALT},
+    {"SHADOW_CATCHER",SF_SHADOW_CATCHER},{"SHADOW_LINKING",SF_SHADOW_LINKING},{"MNEE",SF_MNEE},{"MNEE_ENTRIES",SF_MNEE_ENTRIES},{"BACKGROUND_SAMPLE_ENTRY",SF_BACKGROUND_SAMPLE_ENTRY},{"VOLUME_SHADOW",SF_VOLUME_SHADOW},{"VOLUME_LIGHT",SF_VOLUME_LIGHT},{"VOLUME_PHASES",SF_VOLUME_PHASES},{"PHASE_FOURNIER_FORAND",SF_PHASE_FOURNIER_FORAND},{"PHASE_RAYLEIGH",SF_PHASE_RAYLEIGH},{"PHASE_DRAINE",SF_PHASE_DRAINE},{"PHASE_MIE",SF_PHASE_MIE},{"VL_RECORD",SF_VOLUME_LIGHT|SF_VOLUME_PHASES|SF_VOLUME_HETEROGENEOUS},{"PHASE_STAGE",SF_VOLUME_PHASES|SF_VOLUME_HETEROGENEOUS},{"VL_SAMPLING",SF_VOLUME_LIGHT|SF_VOLUME_HETEROGENEOUS},{"SVM_NODE_VOLUME_COEFFICIENTS",SF_NODE_VOLUME_COEFFICIENTS},{"SVM_NODE_PRINCIPLED_VOLUME",SF_NODE_PRINCIPLED_VOLUME},{"VOLUME_EMISSION",SF_VOLUME_EMISSION},{"SUBSURFACE",SF_SUBSURFACE},{"FILM_MOTION_DEFORM",SF_FILM_MOTION_DEFORM},{"SUBSURFACE_ENTRY",SF_SUBSURFACE_ENTRY},{"PHASE_HG",SF_VOLUME_LIGHT|SF_SUBSURFACE_ENTRY},{"VP_MATH",SF_VOLUME_PHASES|SF_SUBSURFACE|SF_SUBSURFACE_ENTRY|SF_VOLUME_LIGHT|SF_VOLUME_SHADOW|SF_BSDF_HAIR_CHIANG},{"VP_ALLOC",SF_VOLUME_PHASES|SF_NODE_VOLUME_COEFFICIENTS|SF_NODE_PRINCIPLED_VOLUME},{"RAYTRACE_ANY",SF_NODE_RAYTRACE|SF_SUBSURFACE_ENTRY|SF_SUBSURFACE_DISK_ENTRY},{"RAYTRACE_LOCAL",SF_NODE_BEVEL|SF_NODE_RAYCAST|SF_SUBSURFACE_ENTRY|SF_SUBSURFACE_DISK_ENTRY},{"DEBUG_OUTPUT",SF_DEBUG_OUTPUT},{"DRIVER_CACHE_SALT",SF_DRIVER_CACHE_SALT},
     {"SHADOW_TERMINATOR_GEOMETRY",SF_TERMINATOR_GEOMETRY},{"SHADOW_TERMINATOR_SHADING",SF_TERMINATOR_SHADING},
     {"SVM_NODE_TEX_NOISE",SF_TEX_NOISE},{"SVM_NODE_TEX_WHITE_NOISE",SF_TEX_WHITE_NOISE},{"SVM_NODE_TEX_WAVE",SF_TEX_WAVE},
     {"SVM_NODE_TEX_MAGIC",SF_TEX_MAGIC},{"SVM_NODE_TEX_BRICK",SF_TEX_BRICK},{"SVM_NODE_MAPPING",SF_MAPPING},
@@ -166,8 +166,14 @@ const std::vector<ShaderFeatureName> &shader_feature_names(){
     // it shares with the families that had them: the average of three channels, fresnel_dielectric_Fss, and
     // microfacet_ggx_preserve_energy with the glass energy tables' constants.
     {"SVM_BSDF_GLASS_MULTISCATTER",SF_BSDF_GLASS_MULTISCATTER},{"SVM_BSDF_GLASS_THIN_FILM",SF_BSDF_GLASS_THIN_FILM},{"SVM_BSDF_TANGENT_ROTATION",SF_BSDF_TANGENT_ROTATION},
+    // A multiscatter GGX closure: the energy compensation and its table reads in the pinned binary32 steps (pipelines.h).
+    {"SVM_BSDF_MULTISCATTER_EXACT",SF_BSDF_MULTISCATTER_EXACT},
     // The Sheen BSDF node (microfiber) and the sheen closure it shares with the Principled BSDF.
     {"SVM_BSDF_SHEEN",SF_BSDF_SHEEN},{"SVM_BSDF_SHEEN_CLOSURE",SF_BSDF_PRINCIPLED|SF_BSDF_SHEEN},{"SVM_BSDF_FAMILY_HELPERS",SF_BSDF_FAMILIES|SF_BSDF_SHEEN},
+    // A volume scatter closure whose weight can have a negative component (bsdf_alloc's clamp).
+    {"VOLUME_WEIGHT_CLAMP",SF_VOLUME_WEIGHT_CLAMP},
+    // The Math node's Multiply Add with the product rounded first (build_cycles.py, the translated svm_math).
+    {"SVM_MATH_MULTIPLY_ADD",SF_MATH_MULTIPLY_ADD},
     // A surface point inside a sphere light (wavefront_lighting.wgsl light_sample_lamp).
     {"LIGHT_SPHERE_INSIDE",SF_LIGHT_SPHERE_INSIDE},
     // The nodes the BUMP node feature gates, in an evaluation without it (wavefront_svm.wgsl svm_node_mask_bump).
@@ -178,9 +184,9 @@ const std::vector<ShaderFeatureName> &shader_feature_names(){
     {"TILED_IMAGE_PROJECTIONS",SF_IMAGE_TILED_PROJECTION},
     // The lcg state of volume evaluations and of transparent surfaces in shadows with volumes, with tiled images.
     {"TILED_VOLUMES",SF_IMAGE_TILED_VOLUME},
-    {"SVM_BSDF_AVERAGE",SF_BSDF_PRINCIPLED|SF_BSDF_METALLIC|SF_BSDF_BECKMANN|SF_BSDF_ASHIKHMIN_SHIRLEY|SF_BSDF_GLASS_MULTISCATTER},
+    {"SVM_BSDF_AVERAGE",SF_BSDF_PRINCIPLED|SF_BSDF_METALLIC|SF_BSDF_BECKMANN|SF_BSDF_ASHIKHMIN_SHIRLEY|SF_BSDF_GLASS_MULTISCATTER|SF_BSDF_MULTISCATTER_EXACT},
     {"SVM_BSDF_DIELECTRIC_FSS",SF_BSDF_PRINCIPLED|SF_BSDF_GLASS_MULTISCATTER},
-    {"SVM_BSDF_PRESERVE_ENERGY",SF_BSDF_PRINCIPLED|SF_BSDF_METALLIC|SF_BSDF_GLASS_MULTISCATTER},
+    {"SVM_BSDF_PRESERVE_ENERGY",SF_BSDF_PRINCIPLED|SF_BSDF_METALLIC|SF_BSDF_GLASS_MULTISCATTER|SF_BSDF_MULTISCATTER_EXACT},
     // A transparent shadow hit limit above 4095: the whole 16-bit shadow hit count (wavefront_shadow.wgsl).
     {"SHADOW_WIDE_LIMIT",SF_SHADOW_WIDE_LIMIT}};
   return names;
@@ -205,7 +211,7 @@ static_assert(SF_BSDF_HAIR.test(200)&&SF_BSDF_HAIR_CHIANG.test(201)&&(SF_SUPERSE
 static_assert(SF_IMAGE_TILED.test(90)&&(SF_SUPERSET_SCENE_ONLY&SF_IMAGE_TILED).any());
 static_assert(SF_IMAGE_TILED_PROJECTION.test(91)&&(SF_SUPERSET_SCENE_ONLY&SF_IMAGE_TILED_PROJECTION).any());
 static_assert(SF_IMAGE_TILED_VOLUME.test(92)&&(SF_SUPERSET_SCENE_ONLY&SF_IMAGE_TILED_VOLUME).any());
-static_assert(SF_ALL.count()==189&&SF_BSDF_SHEEN.test(114)&&SF_BSDF_TANGENT_ROTATION.test(113)&&SF_MNEE_ANISOTROPIC.test(79)&&SF_BSDF_GLASS_MULTISCATTER.test(73)&&SF_BSDF_GLASS_THIN_FILM.test(112)&&SF_LIGHT_SPHERE_INSIDE.test(74)&&SF_NODE_MASK_BUMP.test(85)&&!(SF_ALL&~(SF_BACKGROUND_PORTAL|SF_RAY_PORTAL|SF_BSDF_HAIR|SF_BSDF_HAIR_CHIANG|SF_POINTS_ALL|SF_ATTR_QUATERNION|SF_ATTR_SPHERICAL_HARMONICS|SF_GSPLATS|SF_GSPLATS_MOTION|SF_CURVES|SF_NODE_HAIR_INFO|SF_CURVE_MOTION|SF_CURVE_SHADOW|SF_CURVE_RAYTRACE|SF_CURVE_SHADOW_CATCHER|SF_CURVE_RAYCAST|ShaderFeatures::range(0,66)|SF_NODES_INTEGER|ShaderFeatures::range(94,97)|SF_SHADOW_LINKING|SF_SHADOW_CATCHER|SF_NODE_AO|SF_AO_SHADOW|SF_MNEE|SF_BSDF_FAMILIES|SF_NODE_BEVEL|SF_NODE_RAYCAST|SF_NODE_RADIAL_TILING|SF_FILTER_GLOSSY|SF_TERMINATOR_WIDE|SF_SHADOW_MOTION|SF_MNEE_MOTION|SF_NODE_DISPLACEMENT|SF_EVAL_DISPLACE|SF_BUMP_UNDISPLACED|SF_FILM_DATA_PASSES|SF_NODE_AOV|SF_FILM_CRYPTOMATTE|SF_FILM_DENOISING|SF_FILM_MOTION|SF_FILM_MOTION_EXACT|SF_TEX_ENVIRONMENT|SF_TEX_IMAGE_BOX|SF_SAMPLING_PATTERN|SF_CAMERA_PROJECTIONS|SF_LIGHT_FALLOFF|SF_LIGHT_LAMP_SHADER|SF_NODE_IES|SF_BSDF_THIN_FILM_CONDUCTOR|SF_TEX_SKY|SF_BACKGROUND_SUN|SF_TEX_SKY_SCATTERING|SF_MATH_ARC|SF_VOLUME_SHADOW|SF_VOLUME_LIGHT|SF_VOLUME_PHASES|SF_NODE_VOLUME_COEFFICIENTS|SF_NODE_PRINCIPLED_VOLUME|SF_VOLUME_EMISSION|SF_SUBSURFACE|SF_FILM_MOTION_DEFORM|SF_VOLUME_PHASE_KINDS|SF_VOLUME_HETEROGENEOUS|SF_VOLUME_RAY_MARCHING|SF_VOLUME_LIGHT_SHAPES|SF_VOLUME_LIGHT_TREE|SF_VOLUME_LIGHT_PASSES|SF_VOLUME_SHADOW_CATCHER|SF_VOLUME_SAMPLING_PATTERN|SF_VOLUME_LIGHT_PATH|SF_VOLUME_MOTION|SF_SUBSURFACE_DISK|SF_BSDF_THIN_SUBSURFACE|SF_MNEE_SPOT|SF_MNEE_AREA|SF_MNEE_BACKGROUND|SF_MNEE_BECKMANN|SF_MNEE_ANISOTROPIC|SF_MNEE_VOLUME|SF_MNEE_HUANG|SF_SUBSURFACE_VOLUME|SF_SUBSURFACE_HOLDOUT|SF_LOCAL_INSTANCE_SKIP|SF_CAMERA_STEREO|SF_CAMERA_PANORAMA_INVERSE|SF_LIGHT_MOTION|SF_GEOMETRY_TANGENT|SF_MOTION_NORMAL_DERIVATIVE|SF_LIGHT_AREA_DEGENERATE|SF_BAKE_DEFORM|SF_LIGHT_SPOT|SF_LIGHT_LAMP_SAMPLE|SF_DISPLACE_VERTEX_MOTION|SF_LIGHT_PATH_STATE|SF_PRINCIPLED_VOLUME_ATTRIBUTE|SF_BSDF_GLASS_MULTISCATTER|SF_LIGHT_SPHERE_INSIDE|SF_NODE_MASK_BUMP|SF_BSDF_GLASS_THIN_FILM|SF_BSDF_TANGENT_ROTATION|SF_IMAGE_TILED|SF_IMAGE_TILED_PROJECTION|SF_IMAGE_TILED_VOLUME|SF_NAN_LIGHT_ALL|SF_BAKE_ZERO_AREA|SF_BSDF_SHEEN)).any()&&SF_LIGHT_BACKGROUND.test(64)&&SF_LIGHT_NEE.test(65)&&
+static_assert(SF_ALL.count()==192&&SF_BSDF_MULTISCATTER_EXACT.test(123)&&SF_BSDF_SHEEN.test(114)&&SF_VOLUME_WEIGHT_CLAMP.test(118)&&SF_MATH_MULTIPLY_ADD.test(119)&&SF_BSDF_TANGENT_ROTATION.test(113)&&SF_MNEE_ANISOTROPIC.test(79)&&SF_BSDF_GLASS_MULTISCATTER.test(73)&&SF_BSDF_GLASS_THIN_FILM.test(112)&&SF_LIGHT_SPHERE_INSIDE.test(74)&&SF_NODE_MASK_BUMP.test(85)&&!(SF_ALL&~(SF_BSDF_MULTISCATTER_EXACT|SF_BACKGROUND_PORTAL|SF_RAY_PORTAL|SF_BSDF_HAIR|SF_BSDF_HAIR_CHIANG|SF_POINTS_ALL|SF_ATTR_QUATERNION|SF_ATTR_SPHERICAL_HARMONICS|SF_GSPLATS|SF_GSPLATS_MOTION|SF_CURVES|SF_NODE_HAIR_INFO|SF_CURVE_MOTION|SF_CURVE_SHADOW|SF_CURVE_RAYTRACE|SF_CURVE_SHADOW_CATCHER|SF_CURVE_RAYCAST|ShaderFeatures::range(0,66)|SF_NODES_INTEGER|ShaderFeatures::range(94,97)|SF_SHADOW_LINKING|SF_SHADOW_CATCHER|SF_NODE_AO|SF_AO_SHADOW|SF_MNEE|SF_BSDF_FAMILIES|SF_NODE_BEVEL|SF_NODE_RAYCAST|SF_NODE_RADIAL_TILING|SF_FILTER_GLOSSY|SF_TERMINATOR_WIDE|SF_SHADOW_MOTION|SF_MNEE_MOTION|SF_NODE_DISPLACEMENT|SF_EVAL_DISPLACE|SF_BUMP_UNDISPLACED|SF_FILM_DATA_PASSES|SF_NODE_AOV|SF_FILM_CRYPTOMATTE|SF_FILM_DENOISING|SF_FILM_MOTION|SF_FILM_MOTION_EXACT|SF_TEX_ENVIRONMENT|SF_TEX_IMAGE_BOX|SF_SAMPLING_PATTERN|SF_CAMERA_PROJECTIONS|SF_LIGHT_FALLOFF|SF_LIGHT_LAMP_SHADER|SF_NODE_IES|SF_BSDF_THIN_FILM_CONDUCTOR|SF_TEX_SKY|SF_BACKGROUND_SUN|SF_TEX_SKY_SCATTERING|SF_MATH_ARC|SF_VOLUME_SHADOW|SF_VOLUME_LIGHT|SF_VOLUME_PHASES|SF_NODE_VOLUME_COEFFICIENTS|SF_NODE_PRINCIPLED_VOLUME|SF_VOLUME_EMISSION|SF_SUBSURFACE|SF_FILM_MOTION_DEFORM|SF_VOLUME_PHASE_KINDS|SF_VOLUME_HETEROGENEOUS|SF_VOLUME_RAY_MARCHING|SF_VOLUME_LIGHT_SHAPES|SF_VOLUME_LIGHT_TREE|SF_VOLUME_LIGHT_PASSES|SF_VOLUME_SHADOW_CATCHER|SF_VOLUME_SAMPLING_PATTERN|SF_VOLUME_LIGHT_PATH|SF_VOLUME_MOTION|SF_SUBSURFACE_DISK|SF_BSDF_THIN_SUBSURFACE|SF_MNEE_SPOT|SF_MNEE_AREA|SF_MNEE_BACKGROUND|SF_MNEE_BECKMANN|SF_MNEE_ANISOTROPIC|SF_MNEE_VOLUME|SF_MNEE_HUANG|SF_SUBSURFACE_VOLUME|SF_SUBSURFACE_HOLDOUT|SF_LOCAL_INSTANCE_SKIP|SF_CAMERA_STEREO|SF_CAMERA_PANORAMA_INVERSE|SF_LIGHT_MOTION|SF_GEOMETRY_TANGENT|SF_MOTION_NORMAL_DERIVATIVE|SF_LIGHT_AREA_DEGENERATE|SF_BAKE_DEFORM|SF_LIGHT_SPOT|SF_LIGHT_LAMP_SAMPLE|SF_DISPLACE_VERTEX_MOTION|SF_LIGHT_PATH_STATE|SF_PRINCIPLED_VOLUME_ATTRIBUTE|SF_BSDF_GLASS_MULTISCATTER|SF_LIGHT_SPHERE_INSIDE|SF_NODE_MASK_BUMP|SF_BSDF_GLASS_THIN_FILM|SF_BSDF_TANGENT_ROTATION|SF_IMAGE_TILED|SF_IMAGE_TILED_PROJECTION|SF_IMAGE_TILED_VOLUME|SF_NAN_LIGHT_ALL|SF_BAKE_ZERO_AREA|SF_BSDF_SHEEN|SF_VOLUME_WEIGHT_CLAMP|SF_MATH_MULTIPLY_ADD)).any()&&SF_LIGHT_BACKGROUND.test(64)&&SF_LIGHT_NEE.test(65)&&
   SF_LIGHT_TREE.test(94)&&SF_LIGHT_LINKING.test(95)&&SF_LIGHT_SELECT.test(96)&&SF_SHADOW_CATCHER.test(102)&&SF_MNEE.test(110));
 static_assert(SF_NODE_AO.test(106)&&SF_NODE_RAYTRACE.test(107)&&SF_AO_SHADOW.test(108)&&!(SF_ALL&SF_NODE_RAYTRACE).any());
 static_assert(SF_MNEE_ENTRIES.test(111)&&!(SF_ALL&SF_MNEE_ENTRIES).any());
@@ -299,7 +305,7 @@ OpInfo bsdf_info(uint32_t kind){
     case CLOSURE_BSDF_TRANSPARENT_ID:return {uint32_t(sizeof(SVMNodeSimpleBsdfData)),SF_BSDF_TRANSPARENT};
     case CLOSURE_BSDF_MICROFACET_GGX_REFRACTION_ID:return {uint32_t(sizeof(SVMNodeRefractionBsdfData)),SF_BSDF_GLASS};
     case CLOSURE_BSDF_MICROFACET_GGX_GLASS_ID:return {uint32_t(sizeof(SVMNodeGlassBsdfData)),SF_BSDF_GLASS};
-    case CLOSURE_BSDF_MICROFACET_MULTI_GGX_GLASS_ID:return {uint32_t(sizeof(SVMNodeGlassBsdfData)),SF_BSDF_GLASS|SF_BSDF_GLASS_MULTISCATTER};
+    case CLOSURE_BSDF_MICROFACET_MULTI_GGX_GLASS_ID:return {uint32_t(sizeof(SVMNodeGlassBsdfData)),SF_BSDF_GLASS|SF_BSDF_GLASS_MULTISCATTER|SF_BSDF_MULTISCATTER_EXACT};
     case CLOSURE_BSDF_MICROFACET_GGX_ID:case CLOSURE_BSDF_MICROFACET_MULTI_GGX_ID:return {uint32_t(sizeof(SVMNodeGlossyBsdfData)),SF_BSDF_GLOSSY};
     case CLOSURE_BSDF_PRINCIPLED_ID:return {uint32_t(sizeof(SVMNodePrincipledBsdfData)),SF_BSDF_PRINCIPLED};
     case CLOSURE_BSDF_PHYSICAL_CONDUCTOR:case CLOSURE_BSDF_F82_CONDUCTOR:return {uint32_t(sizeof(SVMNodeMetallicBsdfData)),SF_BSDF_METALLIC};
@@ -334,6 +340,8 @@ PrincipledCensus principled_census(const std::vector<uint32_t> &w,size_t data){
     if(saturate)v=std::min(std::max(v,0.f),1.f);
     return v>cutoff;};
   if(above(offsetof(SVMNodePrincipledBsdfData,thin_film_thickness),THINFILM_THICKNESS_CUTOFF,false))out.features|=SF_BSDF_THIN_FILM;
+  // The multiscatter GGX distribution (svm/closure.h: the specular, metallic and transmission lobes preserve energy).
+  if(field(offsetof(SVMNodePrincipledBsdfData,distribution))==CLOSURE_BSDF_MICROFACET_MULTI_GGX_GLASS_ID)out.features|=SF_BSDF_MULTISCATTER_EXACT;
   const size_t wall=data+offsetof(SVMNodePrincipledBsdfData,thin_wall)/4;
   if((w[wall]!=0||byte_at(w,wall,offsetof(SVMInputInt,offset))!=SVM_STACK_INVALID)&&above(offsetof(SVMNodePrincipledBsdfData,transmission_weight),CLOSURE_WEIGHT_CUTOFF,true))
     out.features|=SF_BSDF_THIN_WALL;
@@ -389,6 +397,7 @@ PrincipledCensus metallic_census(const std::vector<uint32_t> &w,size_t data,uint
   float thickness;std::memcpy(&thickness,&bits,4);
   const bool film=(bits>>8)==(SVM_INPUT_STACK_OFFSET_MASK>>8)||std::max(thickness,1e-5f)>THINFILM_THICKNESS_CUTOFF;
   if(w[data+offsetof(SVMNodeMetallicBsdfData,distribution)/4]==CLOSURE_BSDF_MICROFACET_BECKMANN_ID)out.features|=SF_BSDF_BECKMANN;
+  if(w[data+offsetof(SVMNodeMetallicBsdfData,distribution)/4]==CLOSURE_BSDF_MICROFACET_MULTI_GGX_ID)out.features|=SF_BSDF_MULTISCATTER_EXACT;
   if(film)out.features|=SF_BSDF_THIN_FILM|(kind==CLOSURE_BSDF_PHYSICAL_CONDUCTOR?SF_BSDF_THIN_FILM_CONDUCTOR:ShaderFeatures{});
   return out;
 }
@@ -404,6 +413,7 @@ SvmCensus svm_census(const std::vector<uint32_t> &w,size_t shader_count,const st
   while(!work.empty()){
     uint64_t pc=work.back();work.pop_back();
     if(!started.insert(uint32_t(pc)).second)continue;
+    bool weight_nonnegative=false;  // VOLUME_WEIGHT_CLAMP: the closure weight on this path, when a constant shows it.
     for(;;){
       const uint64_t opcode_at=pc;if(!take(pc,4)){out.stopped_paths++;break;}
       const uint32_t op=w[opcode_at];if(op==NODE_END)break;
@@ -441,6 +451,16 @@ SvmCensus svm_census(const std::vector<uint32_t> &w,size_t shader_count,const st
         }
       }
       if(op==NODE_CLOSURE_EMISSION||op==NODE_VOLUME_COEFFICIENTS||op==NODE_PRINCIPLED_VOLUME)out.features|=SF_VOLUME_EMISSION;
+      // A volume scatter closure whose weight can have a negative component (VOLUME_WEIGHT_CLAMP): svm.h sets the weight with
+      // NODE_CLOSURE_SET_WEIGHT (a constant) or loads it from the stack (NODE_CLOSURE_WEIGHT, NODE_EMISSION_WEIGHT); a path
+      // that starts at a jump target has no known weight; the Principled Volume's colour attribute multiplies it.
+      if(op==NODE_CLOSURE_SET_WEIGHT){float rgb[3];std::memcpy(rgb,&w[node+offsetof(SVMNodeClosureSetWeight,rgb)/4],sizeof(rgb));
+        weight_nonnegative=rgb[0]>=0.0f&&rgb[1]>=0.0f&&rgb[2]>=0.0f;}
+      if(op==NODE_CLOSURE_WEIGHT||op==NODE_EMISSION_WEIGHT)weight_nonnegative=false;
+      if((op==NODE_CLOSURE_VOLUME&&w[node+offsetof(SVMNodeClosureVolume,closure_type)/4]!=CLOSURE_VOLUME_ABSORPTION_ID)||op==NODE_VOLUME_COEFFICIENTS||op==NODE_PRINCIPLED_VOLUME){
+        const uint32_t color=op==NODE_PRINCIPLED_VOLUME?w[node+offsetof(SVMNodePrincipledVolume,attr_color)/4]:uint32_t(ATTR_STD_NOT_FOUND);
+        if(!weight_nonnegative||(color>=uint32_t(ATTR_STD_NUM)&&color!=uint32_t(ATTR_STD_NOT_FOUND)))out.features|=SF_VOLUME_WEIGHT_CLAMP;
+      }
       // Local traversals (SvmCensus::local_traversal): the byte fields of the node record.
       {auto byte_at=[&](size_t offset){return (w[node+offset/4]>>(8*(offset%4)))&0xffu;};
         if(op==NODE_BEVEL||(op==NODE_AMBIENT_OCCLUSION&&(byte_at(offsetof(SVMNodeAmbientOcclusion,flags))&NODE_AO_ONLY_LOCAL))||
@@ -517,7 +537,7 @@ SvmCensus svm_census(const std::vector<uint32_t> &w,size_t shader_count,const st
           if(angular>=0.0f)out.features|=SF_BACKGROUND_SUN;}
       }
       // The Math node's arcsine and arccosine (SVM_MATH_ARC): the correctly rounded adapter only when a reachable node uses them.
-      if(op==NODE_MATH){const uint32_t type=w[node+offsetof(SVMNodeMath,math_type)/4];if(type==NODE_MATH_ARCSINE||type==NODE_MATH_ARCCOSINE)out.features|=SF_MATH_ARC;}
+      if(op==NODE_MATH){const uint32_t type=w[node+offsetof(SVMNodeMath,math_type)/4];if(type==NODE_MATH_ARCSINE||type==NODE_MATH_ARCCOSINE)out.features|=SF_MATH_ARC;if(type==NODE_MATH_MULTIPLY_ADD)out.features|=SF_MATH_MULTIPLY_ADD;}
       if((op==NODE_TEX_COORD||op==NODE_TEX_COORD_DERIVATIVE)&&byte_at(w,node,offsetof(SVMNodeTexCoord,texco_type))==NODE_TEXCO_OBJECT_WITH_TRANSFORM){
         if(!take(pc,sizeof(PackedTransform))){out.stopped_paths++;break;}
       }
@@ -788,6 +808,9 @@ ShaderFeatures WebGPUDevice::shader_features(){
     std::sort(roots.begin(),roots.end());roots.erase(std::unique(roots.begin(),roots.end()),roots.end());
     const SvmCensus referenced=svm_census(svm_node_words,shader_records.size(),&roots);
     unsupported_feature=referenced.unsupported;principled_features=referenced.features&SF_PRINCIPLED_ALL;unsupported_generation=svm_generation;
+    // The exact multiscatter energy compensation (pipelines.h SF_BSDF_MULTISCATTER_EXACT) counts from referenced shaders too:
+    // the default surface shader's Principled BSDF has the multiscatter GGX distribution.
+    principled_features|=referenced.features&SF_BSDF_MULTISCATTER_EXACT;
     // Dispersion (pipelines.h SF_DISPERSION): a referenced shader that needs a wavelength.
     for(uint32_t s:roots)if(s<shader_records.size()&&(shader_records[s].flags&SD_REQUIRES_WAVELENGTH)){principled_features|=SF_DISPERSION;break;}
     // Anisotropic transmission (wavefront_microfacet.wgsl): as a caustic caster it takes the anisotropic branch of
@@ -853,7 +876,7 @@ ShaderFeatures WebGPUDevice::shader_features(){
   if(specialization_mode==SpecializationMode::Off)return SF_ALL|(principled_features&SF_DISPERSION)|wide_limit;
   if(census_generation!=svm_generation){
     census=svm_census(svm_node_words,shader_records.size());census_generation=svm_generation;
-    enabled_features|=(census.features&~(SF_PRINCIPLED_ALL|SF_ATTR))|principled_features|attribute_features|displacement_features;
+    enabled_features|=(census.features&~(SF_PRINCIPLED_ALL|SF_ATTR|SF_BSDF_MULTISCATTER_EXACT))|principled_features|attribute_features|displacement_features;
     for(const KernelLight &light:lamp_records())if(light.type==LIGHT_AREA)enabled_features|=SF_LIGHT_AREA;
     // Shader-defined volumes: shadow paths through media, and the volume direct light (volume.cpp).
     if(data.kernel_features&KERNEL_FEATURE_VOLUME){enabled_features|=SF_VOLUME_SHADOW;if(data.integrator.use_direct_light)enabled_features|=SF_VOLUME_LIGHT;
@@ -1455,9 +1478,13 @@ std::string WebGPUDevice::adapter_report_json() const{
    // intel-metal-curve-workgroup applies only to variants with thick curves.
    <<(intel_metal_surface_workgroup(gpu)?"\"intel-metal-surface-workgroup\",\"intel-metal-curve-workgroup\",\"intel-metal-volume-workgroup\"":"")<<"],\"adapters\":[";
   for(size_t i=0;i<gpu.adapters_seen.size();i++)o<<(i?",":"")<<gpu.adapters_seen[i];
+  // Which GPU this is (gpu_selection.h): its address, its connected displays (null: not known) and why it was chosen.
+  o<<"],\"gpu\":{\"address\":"<<(gpu.gpu.address.empty()?std::string("null"):"\""+json_text(gpu.gpu.address)+"\"")
+   <<",\"drivesDisplay\":"<<(!gpu.gpu.displays_known?"null":gpu.gpu.displays.empty()?"false":"true")<<",\"displays\":[";
+  for(size_t i=0;i<gpu.gpu.displays.size();i++)o<<(i?",":"")<<'"'<<json_text(gpu.gpu.displays[i])<<'"';
   // Opt-in diagnostics active in this process (webgpu_device.h): a run with any
   // listed is diagnostic, never validation.
-  const std::vector<std::string> active=cbc::diagnostics();o<<"],\"diagnostic\":"<<(active.empty()?"false":"true")<<",\"diagnostics\":[";
+  const std::vector<std::string> active=cbc::diagnostics();o<<"],\"choice\":\""<<json_text(gpu.gpu_reason)<<"\"},\"diagnostic\":"<<(active.empty()?"false":"true")<<",\"diagnostics\":[";
   for(size_t i=0;i<active.size();i++)o<<(i?",":"")<<'"'<<json_text(active[i])<<'"';
   o<<"]}";
   return o.str();

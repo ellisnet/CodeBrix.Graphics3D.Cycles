@@ -4,6 +4,7 @@
 #include "webgpu.h"
 #include "wgpu.h"
 #include "codebrix_wgpu.h"
+#include "gpu_selection.h"
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -56,6 +57,17 @@ class Device {
   Handle<WGPUDevice,wgpuDeviceRelease> device;
   Handle<WGPUQueue,wgpuQueueRelease> queue;
   void set_error(const std::string &message);
+  // The adapters a render may use, in the runtime's order, with what is known of each before it is opened.
+  struct Candidate { Handle<WGPUAdapter,wgpuAdapterRelease> adapter; GpuFacts facts;
+    std::string vendor,architecture,description,layered; uint32_t vendor_id=0,device_id=0,type=0,backend=0; };
+  std::vector<Candidate> candidates; bool diagnostic_choice=false;
+  // Opens the runtime and the WebGPU instance and fills candidates.
+  void enumerate();
+  // Opens a device on an adapter; required fills in the features and limits a render needs (null: a plain device).
+  Handle<WGPUDevice,wgpuDeviceRelease> open(WGPUAdapter from,const WGPUDeviceDescriptor &descriptor);
+  // Fills in the address and displays of every candidate, by opening a plain device on each for a moment: the
+  // runtime tells which GPU an adapter is only through an opened device. No work is submitted to it.
+  void identify_candidates();
  public:
   WGPULimits limits{}; std::string adapter_name,library_path;
   // Windows only: the WebGPU backend in use ("D3D12" or "Vulkan") and, on
@@ -78,7 +90,15 @@ class Device {
   bool pipeline_cache_offered=false;std::string pipeline_cache_key;
   // Pipelines whose creation failed through a cache and were created without it.
   uint64_t pipeline_cache_faults=0;
-  explicit Device(bool request_pipeline_cache=false);
+  // The GPU in use (gpu_selection.h) and why it was chosen.
+  GpuFacts gpu;std::string gpu_reason;
+  // GPU: the address of the GPU to use (list_gpus_json), whether or not it drives a display. Empty: the environment
+  // variable CODEBRIX_CYCLES_GPU, else the rule of gpu_selection.h.
+  explicit Device(bool request_pipeline_cache=false,const std::string &gpu={});
+  struct ListOnly {}; explicit Device(ListOnly);
+  // The hardware GPUs as a JSON array: address, name, driver, kind, whether each drives a display, and which one a
+  // render without a named GPU uses.
+  static std::string list_gpus_json();
   WGPUDevice get()const{return device.value;}
   WGPUQueue get_queue()const{return queue.value;}
   void check();

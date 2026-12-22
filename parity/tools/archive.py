@@ -6,8 +6,11 @@ import argparse
 import hashlib
 import json
 import shutil
+import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]; REPO=ROOT.parent; WORK=ROOT/'work'
+sys.path.insert(0,str(REPO/'tools'))
+import webgpu_package
 
 def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def copy(source,dest):
@@ -93,7 +96,7 @@ def main():
                     copy(diagnostic/name,dest/model/diagnostic.name/name)
     snapshot(dest)
     manifest={'cyclesRevision':'a456b761034dda42c32eef9f4aae0fa5a5c9f604',
-        'webGpuPackage':'CodeBrix.WebGpu.Native.MitLicenseForever 1.0.300.210',
+        'webGpuPackage':webgpu_package.NAME,
         'inputSha256':inputs,'outputSha256':outputs,
         'savedSha256':{str(p.relative_to(dest)):sha(p) for p in sorted(dest.rglob('*')) if p.is_file() and p.name!='manifest.json'}}
     (dest/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')

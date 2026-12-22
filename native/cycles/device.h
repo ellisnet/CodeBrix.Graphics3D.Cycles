@@ -35,7 +35,8 @@ struct WebGPUCommandObserver {
 class WebGPUDevice final:public Device {
  public:
   struct Allocation {size_t bytes,extent;};
-  cbc::Device gpu{pipeline_cache_wanted()};
+  // Opened on the GPU the device list chose (webgpu_gpu_address, device.cpp).
+  cbc::Device gpu;
   WebGPUCommandObserver *observer=nullptr;
   // Fingerprint mode (fingerprint.h); null unless CODEBRIX_CYCLES_FINGERPRINT is set.
   WebGPUFingerprint *fingerprint=nullptr;
@@ -353,6 +354,7 @@ class WebGPUDevice final:public Device {
   void zero(uint32_t,size_t);
   WGPUCommandEncoder commands();
   void flush();
+  void finish();
   void sync();
   // The 32 push words of a dispatch. Push word 31 is reserved: no dispatch sets it, since the Sobol-Burley samplers read it
   // as an always-zero word (wavefront_common.wgsl sb_unit) that keeps their products from being contracted.

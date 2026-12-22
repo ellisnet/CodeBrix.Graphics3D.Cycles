@@ -7,6 +7,7 @@ import importlib.util
 import json
 from pathlib import Path
 from build import REPO,ROOT,WORK,REVISION
+import webgpu_package
 gate_spec=importlib.util.spec_from_file_location('native_gate',Path(__file__).with_name('run.py'))
 gate=importlib.util.module_from_spec(gate_spec);gate_spec.loader.exec_module(gate)
 SCENE,TABLES,sha,save=gate.SCENE,gate.TABLES,gate.sha,gate.save
@@ -52,7 +53,7 @@ def main():
         if path.is_file():parity.copy(path,dest/'regressions'/path.relative_to(regressions))
     manifest={'capturedUtc':datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'scope':'Limited batched native backend; full Cycles functionality remains incomplete',
-        'cyclesRevision':REVISION,'webGpuPackage':'CodeBrix.WebGpu.Native.MitLicenseForever 1.0.300.210',
+        'cyclesRevision':REVISION,'webGpuPackage':webgpu_package.NAME,
         'binarySha256':binaries,
         'savedSha256':{str(path.relative_to(dest)):sha(path) for path in sorted(dest.rglob('*')) if path.is_file()}}
     save(dest/'manifest.json',manifest);print(dest)

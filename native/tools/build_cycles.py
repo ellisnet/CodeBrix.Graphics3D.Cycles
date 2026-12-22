@@ -121,6 +121,13 @@ def overlay(out=None,translate=True,located=None):
     # case reports error bit 2 (a missed node is refused, never rendered differently).
     translated=translated.replace(math_cases,'case 7u, 8u: {\n//#if SVM_MATH_ARC else atomicOr(&heap[p(17u)/4u],2u);return 0.0;\n'
                                   'return trig_arc(clamp(v_a, (-1.0f), 1.0f), v_type == 8u);\n//#endif\n}')
+    # The Math node's Multiply Add (svm/math_util.h svm_math: "return a * b + c;", two roundings in the CPU kernels, which are
+    # built without contraction): the product is rounded before the sum, so the driver cannot fuse it. Compiled only when a
+    # reachable Math node uses it (census bit SVM_MATH_MULTIPLY_ADD, pipelines.cpp); other modules keep the translated case.
+    multiply_add='case 36u: {\nreturn ((v_a * v_b) + v_c);\n}'
+    if translated.count(multiply_add)!=1:raise RuntimeError('Math node multiply-add translation anchor changed')
+    translated=translated.replace(multiply_add,'case 36u: {\n//#if SVM_MATH_MULTIPLY_ADD else return ((v_a * v_b) + v_c);\n'
+                                  'return rounded_add(v_a * v_b, v_c);\n//#endif\n}')
     svm=''.join((ROOT/'shaders'/name).read_text() for name in ('wavefront_svm.wgsl','wavefront_attributes.wgsl','wavefront_images.wgsl','wavefront_normals.wgsl','wavefront_svm_nodes.wgsl','wavefront_svm_derivatives.wgsl'))
     closures=''.join((ROOT/'shaders'/name).read_text() for name in ('wavefront_svm_closures.wgsl','wavefront_svm_microfacet.wgsl','wavefront_svm_hair.wgsl','wavefront_svm_hair_huang.wgsl','wavefront_dispersion.wgsl'))
     enum_pattern=r'\b(?:NODE_[A-Za-z0-9_]+|ATTR_[A-Za-z0-9_]+|IMAGE_[A-Za-z0-9_]+|INTERPOLATION_[A-Za-z0-9_]+|EXTENSION_[A-Za-z0-9_]+|KERNEL_(?:IMAGE_NONE|TILE_LOAD_NONE)|SVM_(?:STACK_SIZE|STACK_INVALID|INPUT_STACK_OFFSET_MASK)|CAMERA_(?:PERSPECTIVE|ORTHOGRAPHIC))\b'

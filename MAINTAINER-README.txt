@@ -107,6 +107,9 @@ before anything else.
   Ordinary build intermediates remain ignored.
   Exception for now: native/binaries/linux-x64/unstripped/ is git-ignored while the
   library is a work in progress, and is added with the final payload.
+- Build and test only with the package versions the project files name, and keep
+  those at the newest published release (never a preview). An old version stays
+  only in records of past runs. See "UPDATING A NUGET PACKAGE".
 
 
 PURPOSE AND SCOPE
@@ -445,8 +448,8 @@ oracle"). Build outputs stay in
 ignored work directories. Python 3, CMake, Make, a C/C++20 toolchain and Clang
 (for the AST translation) are external build tools, as is ISPC (below); NASM is optional (JPEG SIMD;
 the verified build uses the scalar fallback). The unchanged
-CodeBrix.WebGpu.Native.MitLicenseForever package (the exact version pinned by
-the build scripts) must be in the normal NuGet cache or at
+CodeBrix.WebGpu.Native.MitLicenseForever package (the exact version the project
+files pin; "UPDATING A NUGET PACKAGE") must be in the normal NuGet cache or at
 CODEBRIX_WEBGPU_PACKAGE, including its original archive for integrity
 verification. Source fetches and sibling implementation checkouts are never
 build inputs.
@@ -1330,6 +1333,29 @@ manifests by hand (tools/licensing/dependency_sources.py):
    under third_party/deps makes every payload stale, osx-arm64 included
    (PACKAGING).
 
+UPDATING A NUGET PACKAGE
+------------------------
+The project files decide the version of every package. For the WebGPU runtime
+the library's own project file does, and tools/webgpu_package.py gives that
+version to every Python tool, so no tool spells it out. The files that cannot
+ask it are changed by hand:
+1. The project files (src/, tests/, tools/, parity/, research/).
+2. For CodeBrix.WebGpu.Native: native/manylinux/pins.env (version and the
+   linux-x64 library's hash), build/nuget/*.nuspec, compatibility/baseline.json,
+   the runtime hashes in native/tools/build_cycles_windows.py,
+   build_cycles_macos_x64.py and stage_macos_x64_binaries.py, and the version in
+   the test rules and instructions of docs/TESTING-*.md.
+3. third_party/dependencies.json (version, packageSha256 where it has one, and
+   the hash of the copied notices), the package's notices copied into
+   third_party/licenses/, then tools/licensing/notices.py and the reviewed
+   hashes audit.py reports as stale.
+4. python3 tools/webgpu_package.py --check names every place left behind.
+The same check runs in the licence audit and before every container build, which
+refuse to go on. A package folder of another version (CODEBRIX_WEBGPU_PACKAGE
+too) and programs built with another version are refused by the build tools, the
+gates and the managed tests: build again after an update. When the runtime's
+libraries change, every earlier render result is a result of the old runtime.
+
 THE CYCLES PIN
 --------------
 third_party/cycles is the filtered import of the standalone Cycles repository
@@ -1570,6 +1596,8 @@ NOTES
   RenderAsync progress/cancellation; cbc_host_pass_floats and
   cbc_host_render_passes_json -> AddPass, GetRenderedPasses, ReadPass;
   cbc_host_render_time_limit -> CyclesScene.RenderTimeLimit;
+  cbc_host_gpu_lock (provisional) -> CyclesScene.GpuLock and
+  FailWhenGpuIsBusy (CyclesHost.SetGpuLock, GpuLockUse);
   cbc_host_texture_limit (provisional) -> CyclesScene.TextureLimit
   (CyclesHost.SetTextureLimit; CBC_NOT_READY, a change after a render loaded
   images, becomes InvalidOperationException);

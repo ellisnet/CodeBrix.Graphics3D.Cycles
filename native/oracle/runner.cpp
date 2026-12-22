@@ -424,13 +424,18 @@ void report_pipeline_cache(CBCHost host) {
 
 // The WebGPU device report's wgslArithmetic (empty for the CPU and Metal backends): which CPU oracle's
 // rounding the WGSL reproduced, so compare.py judges the film against that ISA family's CPU film.
-std::string wgsl_arithmetic(CBCHost host) {
+// GPU receives the address of the GPU in use (webgpu.gpu.address; empty where the platform gives none), so that a film
+// states which card of several made it.
+std::string wgsl_arithmetic(CBCHost host, std::string &gpu) {
   uint64_t required = 0;
   if (cbc_host_device_report_json(host, nullptr, 0, &required) != CBC_SMALL_BUFFER || !required) return {};
   std::string text(size_t(required), '\0');
   if (cbc_host_device_report_json(host, text.data(), required, &required) != CBC_OK) return {};
   text.resize(text.find('\0') == std::string::npos ? text.size() : text.find('\0'));
   const auto report = oracle::JsonReader(text).document();
+  if (const auto *webgpu = report.find("webgpu"))
+    if (const auto *device = webgpu->find("gpu"))
+      if (const auto *address = device->find("address"); address && address->is(Json::String)) gpu = address->string();
   const auto *value = report.find("wgslArithmetic");
   return value && value->is(Json::String) ? value->string() : std::string();
 }
@@ -514,7 +519,7 @@ int run(int argc, char **argv) {
   // cbc_host_pass_floats: one entry per pass, its films in repeat order.
   struct PassFilm { std::string name, type; uint32_t components = 0; bool written = false; std::vector<std::vector<float>> films; };
   std::vector<PassFilm> pass_films;
-  std::string arithmetic;
+  std::string arithmetic, gpu_address;
   // A bake scene ("render": {"bake": {"object": HANDLE, "type": NAME, "flags": [...], "uv": NAME, "aov": NAME}}): each repeat
   // is a cbc_host_bake of the object's UV layout at the render size and samples; its film has the bake's components per pixel.
   const Json *bake = render.find("bake");
@@ -561,7 +566,7 @@ int run(int argc, char **argv) {
       films.push_back(std::move(film));
       read_passes(host, size_t(width) * height, i, pass_films);
     }
-    if (options.backend == "webgpu") arithmetic = wgsl_arithmetic(host);
+    if (options.backend == "webgpu") arithmetic = wgsl_arithmetic(host, gpu_address);
   } catch (...) { cbc_host_destroy(host); throw; }
   report_pipeline_cache(host);
   check(cbc_host_destroy(host), "cbc_host_destroy");
@@ -607,6 +612,7 @@ int run(int argc, char **argv) {
        << ",\n  \"hostBackend\": " << oracle::json_quote(options.backend) << ",\n  \"hostAbi\": " << cbc_host_abi_version()
        << ",\n  \"rid\": \"" << runner_rid() << '"'
        << (arithmetic.empty() ? std::string() : ",\n  \"wgslArithmetic\": " + oracle::json_quote(arithmetic))
+       << (gpu_address.empty() ? std::string() : ",\n  \"gpuAddress\": " + oracle::json_quote(gpu_address))
        << ",\n  \"threads\": " << options.threads << ",\n  \"width\": " << width << ",\n  \"height\": " << height
        << ",\n  \"samples\": " << samples << ",\n  \"repeats\": " << repeats
        << ",\n  \"repeatBitwiseIdentical\": " << (identical ? "true" : "false")

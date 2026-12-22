@@ -332,7 +332,7 @@ TaskScheduler::init(1);int status=0;try{
   // case and evaluates it COUNT times on one device and scene, one line per evaluation and a summary line on stdout.
   int repeat_case=-1;unsigned repeat_count=0,repeat_failed=0;
   if(const char *r=std::getenv("CODEBRIX_CYCLES_VOLUME_GATE_REPEAT");r&&*r){char *end=nullptr;const unsigned long c=std::strtoul(r,&end,10);
-    require(end&&*end==':'&&c<98,"CODEBRIX_CYCLES_VOLUME_GATE_REPEAT must be CASE:COUNT");const unsigned long n=std::strtoul(end+1,&end,10);
+    require(end&&*end==':'&&c<100,"CODEBRIX_CYCLES_VOLUME_GATE_REPEAT must be CASE:COUNT");const unsigned long n=std::strtoul(end+1,&end,10);
     require(end&&!*end&&n>0&&n<=10000,"CODEBRIX_CYCLES_VOLUME_GATE_REPEAT must be CASE:COUNT");repeat_case=int(c);repeat_count=unsigned(n);}
   // Cases 24-31: volume direct light (VOLUME_LIGHT) with a sphere point light (MIS, distance, equiangular), a
   // disk point light, a sun light, scene rays ending on a triangle and missing, against the pinned kernel.
@@ -364,10 +364,10 @@ TaskScheduler::init(1);int status=0;try{
   // components: area_light_valid_ray_segment's angle_almost_zero branch with a NaN lane (no segment for u on the SSE oracle;
   // the slabs of the other two lanes for v). Only whether a segment exists reaches the path state (the light's sample point
   // is NaN, so the direct light at the scatter point gives nothing): it decides the segment's sample method.
-  for(unsigned index=0;index<98;index++){
+  for(unsigned index=0;index<100;index++){
     if(repeat_case>=0&&int(index)!=repeat_case)continue;
     const bool het_world=index==90||index==91;const bool moving_camera=index==92||index==95;
-    const unsigned test=index>=96?44:index>=90?33:index>=88?(index==88?33:39):index<75?index:index==75?55:index==76||index==80||index==83||index==84||index==86?33:index==85?35:index==77||index==81||index==87?39:index==82?71:24;
+    const unsigned test=index>=98?33:index>=96?44:index>=90?33:index>=88?(index==88?33:39):index<75?index:index==75?55:index==76||index==80||index==83||index==84||index==86?33:index==85?35:index==77||index==81||index==87?39:index==82?71:24;
     const bool light_path=index>=84&&index<88;
     const bool denoise=index>=79&&index<82;const bool linking=index>=82&&index<84;
     const int pattern=index==75||index==78?SAMPLING_PATTERN_SOBOL_BURLEY:index==76?SAMPLING_PATTERN_BLUE_NOISE_FIRST:SAMPLING_PATTERN_BLUE_NOISE_PURE;
@@ -403,6 +403,20 @@ TaskScheduler::init(1);int status=0;try{
       principled->set_density_attribute(ustring("mydens"));principled->set_color_attribute(ustring("mytint"));
       auto noise=graph->create_node<NoiseTextureNode>();noise->set_scale(1.6f);noise->set_detail(2);graph->connect(noise->output("Fac"),principled->input("Density"));
       volume=principled->output("Volume");
+    }
+    if(index>=98){
+      // Cases 98-99: volume scatter closures whose weight has negative components (VOLUME_WEIGHT_CLAMP; closure/alloc.h
+      // closure_sample_weight clamps the closure's weight, the extinction keeps it): the box's object coordinates times 0.1 plus
+      // (0.1, 0.2, 0.3), -0.3 to 0.7, as the Volume Coefficients node's Scatter Coefficients (98, absorption 0.4) and the Scatter
+      // Volume's Color (99, density 0.5, with an absorption of density 0.3), with MIS.
+      graph=make_unique<ShaderGraph>();auto coordinates=graph->create_node<TextureCoordinateNode>();auto signed_weight=graph->create_node<VectorMathNode>();
+      signed_weight->set_math_type(NODE_VECTOR_MATH_MULTIPLY_ADD);signed_weight->set_vector2(make_float3(.1f,.1f,.1f));signed_weight->set_vector3(make_float3(.1f,.2f,.3f));
+      graph->connect(coordinates->output("Object"),signed_weight->input("Vector1"));ShaderOutput *signed_color=signed_weight->output("Vector");
+      if(index==98){auto coefficients=graph->create_node<VolumeCoefficientsNode>();coefficients->set_absorption_coeffs(make_float3(.4f,.4f,.4f));coefficients->set_anisotropy(.3f);
+        graph->connect(signed_color,coefficients->input("Scatter Coefficients"));volume=coefficients->output("Volume");}
+      else{auto signed_scatter=graph->create_node<ScatterVolumeNode>();signed_scatter->set_density(.5f);signed_scatter->set_anisotropy(.3f);graph->connect(signed_color,signed_scatter->input("Color"));
+        auto absorbing=graph->create_node<AbsorptionVolumeNode>();absorbing->set_color(zero_float3());absorbing->set_density(.3f);auto sum=graph->create_node<AddClosureNode>();
+        graph->connect(signed_scatter->output("Volume"),sum->input("Closure1"));graph->connect(absorbing->output("Volume"),sum->input("Closure2"));volume=sum->output("Closure");}
     }
     graph->connect(volume,graph->output()->input("Volume"));auto shader=scene.create_node<Shader>();shader->set_graph(std::move(graph));shader->tag_update(&scene);
     Object *box_object=nullptr;Shader *box_medium=nullptr;
@@ -455,7 +469,7 @@ TaskScheduler::init(1);int status=0;try{
       object->set_tfm((test==74?transform_translate(make_float3(0.f,0.f,0.f)):transform_translate(make_float3(.6f,1.4f,-1.1f)))*transform_rotate(2.6f,make_float3(0,1,0))*transform_rotate(-.5f,make_float3(1,0,0)));
       // 96: the rays start inside the v slab, so a device that dropped the NaN lane would find a segment where the SSE oracle
       // finds none; 97: they start outside the u slab, which some enter before the segment ends and some do not.
-      if(index>=96)object->set_tfm(transform_translate(index==96?make_float3(.6f,.2f,-1.1f):make_float3(-1.f,1.4f,-1.1f)));
+      if(index>=96&&index<98)object->set_tfm(transform_translate(index==96?make_float3(.6f,.2f,-1.1f):make_float3(-1.f,1.4f,-1.1f)));
       emitter->set_emission_sampling_method(EMISSION_SAMPLING_NONE);
       if(tree){scene.integrator->set_use_light_tree(true);scene.integrator->set_light_sampling_threshold(0.f);}
       if(moving_camera){
@@ -487,6 +501,7 @@ TaskScheduler::init(1);int status=0;try{
     if(index>=75&&index<79)require(data.integrator.sampling_pattern==pattern,"Volume sampling pattern case without its pattern");
     if(light_path)for(Shader *medium:{shader,world_medium})require(!medium||medium->has_light_path_node,"Volume Light Path case without its shader flag");
     if(index==86)require(!world_medium->has_volume_spatial_varying,"Volume Light Path second medium is not homogeneous");
+    if(index>=98)require((d.shader_features()&SF_VOLUME_WEIGHT_CLAMP).any(),"Volume negative weight case without VOLUME_WEIGHT_CLAMP");
     if(index==86)require(data.volume_stack_size>=3,"Volume Light Path overlap without a stack slot");
     if(het_world)require(scene.dscene.volume_tree_roots.size()>=1&&data.background.volume_shader!=SHADER_NONE&&(index==90||data.volume_stack_size>=3),"Heterogeneous world case without its octree root or stack slot");
     // native/DEVICE.md 181: in a full run cases 92 and 95 follow the light tree cases 66-73 on the same device, so their modules keep the
@@ -498,7 +513,7 @@ TaskScheduler::init(1);int status=0;try{
     if(denoise)require((data.kernel_features&KERNEL_FEATURE_DENOISING)&&data.film.pass_denoising_albedo!=PASS_UNUSED&&data.film.pass_denoising_normal!=PASS_UNUSED,"Volume denoising case without its passes");
     if(!direct){data.background.use_mis=0;data.integrator.use_direct_light=0;data.integrator.use_light_mis=0;data.integrator.num_lights=0;}
     else require(data.integrator.use_direct_light&&data.integrator.num_lights>0,"Volume direct light fixture without a light");
-    if(index>=96){const KernelLight &l=scene.dscene.lights[0];const float len=index==96?l.area.len_u:l.area.len_v;const auto &axis=index==96?l.area.axis_u:l.area.axis_v;
+    if(index>=96&&index<98){const KernelLight &l=scene.dscene.lights[0];const float len=index==96?l.area.len_u:l.area.len_v;const auto &axis=index==96?l.area.axis_u:l.area.axis_v;
       require(l.type==LIGHT_AREA&&len==0&&(std::isnan(axis.x)||std::isnan(axis.y)||std::isnan(axis.z))&&l.area.tan_half_spread>0&&l.area.tan_half_spread<1e-5f,"Degenerate narrow-spread area light case without its NaN axis");}
     data.integrator.use_caustics=0;data.integrator.filter_glossy=FLT_MAX;data.film.pass_flag=0;
     // volume_phase_widen_dD's scale (the integrator's min(1, Filter Glossy)): 0.37, 0 and 1 over the cases.

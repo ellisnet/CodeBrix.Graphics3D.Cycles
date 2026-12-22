@@ -34,5 +34,11 @@ public enum NativeStatus
     /// A named item does not exist (provisional; the colour management calls): a configuration file or built-in
     /// configuration, a colour space, display, view or look. The error text names it and, where they fit, the valid names.
     /// </summary>
-    NotFound = 7
+    NotFound = 7,
+
+    /// <summary>
+    /// Another Cycles render is using the GPU (provisional): <see cref="CyclesScene.FailWhenGpuIsBusy"/> asks for this
+    /// instead of waiting.
+    /// </summary>
+    Busy = 8
 }

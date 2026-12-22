@@ -26,7 +26,7 @@
 > procedure and override anything below, including the historical records).**
 >
 > 1. **WebGPU binaries: ONLY from the `CodeBrix.WebGpu.Native.MitLicenseForever`
->    1.0.300.210 NuGet package.** Load the `codebrix_wgpu` binary from that
+>    1.0.341.200 NuGet package.** Load the `codebrix_wgpu` binary from that
 >    package's `runtimes/<rid>/native/` folder (restored into the NuGet cache)
 >    and from nowhere else. **Do NOT** test with WebGPU binaries from any other
 >    source (a local build, a committed payload, another package, Dawn, an
@@ -35,12 +35,12 @@
 >    evidence and must not be recorded as results. (The osx-arm64 Metal
 >    profile loads no WebGPU binary; the rule applies to any WebGPU run made
 >    on this machine.)
-> 2. **.NET SDK: ONLY version 11.0.100.** Every build, test and tool run of the
+> 2. **.NET SDK: ONLY version 11.0.10x (11.0.100 or a later patch of it).** Every build, test and tool run of the
 >    .NET libraries and tools in this repository uses the .NET 11 SDK
->    11.0.100 - **absolutely no earlier version**. Check with
->    `dotnet --version` (it must print `11.0.100`) before starting and record
+>    11.0.10x - **absolutely no earlier version**. Check with
+>    `dotnet --version` (it must print `11.0.10x`, for example `11.0.101`) before starting and record
 >    the output with the run. The projects themselves keep targeting
->    `net10.0`; only the SDK that builds, tests and runs them is 11.0.100.
+>    `net10.0`; only the SDK that builds, tests and runs them is 11.0.10x.
 > 3. **Linux x64 reference: ONLY from the Linux x64 machine.** Linux x64 and
 >    Android testing and validation are done on the dedicated Linux x64 machine
 >    only. Every comparison against Linux x64 uses the newest
@@ -102,7 +102,7 @@ Pins (the build scripts check them; do not change them):
 
 - Cycles revision `b3f6262640f1a2f2d10b55b6ffccbf310ce0f981` (the released v5.3.0), the filtered
   snapshot in `third_party/cycles` (`third_party/cycles-import.json`).
-- CodeBrix.WebGpu.Native.MitLicenseForever 1.0.300.210 is the shipped
+- CodeBrix.WebGpu.Native.MitLicenseForever 1.0.341.200 is the shipped
   runtime of the WGSL RIDs. The osx-arm64 profile contains no WebGPU device and
   does not load it; it is not needed on this machine.
 - Dependency sources only from the verified snapshots in `third_party/deps`
@@ -133,8 +133,8 @@ Machine and toolchain:
   <version>) ..."), and nothing of the host is built.
 - Python 3.
 - zstd (`render_oracles.py --bundle` runs `zstd -19`).
-- The .NET 11 SDK, **version 11.0.100 only** (no earlier version; `dotnet
-  --version` must print `11.0.100`) (the host gate builds `tools/hosttests/HostLifecycle`; the
+- The .NET 11 SDK, **version 11.0.10x only** (no earlier version; `dotnet
+  --version` must print `11.0.10x`) (the host gate builds `tools/hosttests/HostLifecycle`; the
   managed tests and package).
 - Homebrew may be installed but must not leak into the build: the recipes
   ignore `/opt/homebrew` and `/usr/local` and fail if a configured cache or

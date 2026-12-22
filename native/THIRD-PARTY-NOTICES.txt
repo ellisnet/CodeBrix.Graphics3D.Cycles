@@ -359,6 +359,19 @@ Original CodeBrix changes: Copyright (c) 2026 Jeremy Ellis and contributors.
 The independent correctly rounded Taylor diagnostic remains separate; the native
 adapter targets the observed platform scalar sinf/cosf polynomial behavior.
 
+ss_host_log and ss_host_exp in native/shaders/wavefront_subsurface.wgsl adapt the
+algorithms, polynomials and tables of logf and expf from the same Arm Optimized
+Routines v25.01 commit 3752b981a6f3b89b5468476a87568a29fd9e0822:
+  math/logf.c, math/logf_data.c, math/expf.c
+  Copyright (c) 2017-2024, Arm Limited.
+  math/exp2f_data.c
+  Copyright (c) 2017-2018, Arm Limited.
+  Selected license: MIT (from MIT OR Apache-2.0 WITH LLVM-exception).
+Complete selected copyright/permission text: ../third_party/arm-optimized-routines/LICENSE.
+Changes: the binary64 steps and tables are held in two binary32 parts using
+original CodeBrix arithmetic helpers; the error handling is left out.
+Original CodeBrix changes: Copyright (c) 2026 Jeremy Ellis and contributors.
+
 The registered shadow-stage extension adapts these files from the same pinned
 Cycles revision a456b761034dda42c32eef9f4aae0fa5a5c9f604:
   src/kernel/integrator/intersect_shadow.h

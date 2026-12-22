@@ -18,9 +18,47 @@ import audit
 import metal_sources
 import notices
 import package_check
+import webgpu_package
 
 
 def digest(data):return hashlib.sha256(data).hexdigest()
+
+
+class PackageVersionTests(unittest.TestCase):
+    """Nothing is built or tested with another version of the WebGPU runtime package than the project files pin."""
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.root=Path(temp.name)
+
+    def package(self,version):
+        folder=self.root/version;folder.mkdir()
+        (folder/(webgpu_package.ID.lower()+'.nuspec')).write_text('<package><metadata><version>'+version+'</version></metadata></package>')
+        return folder
+
+    def test_every_pin_of_the_repository_agrees(self):
+        self.assertEqual(webgpu_package.check(),[])
+
+    def test_a_named_package_folder_must_hold_the_pinned_version(self):
+        with patch.dict('os.environ',CODEBRIX_WEBGPU_PACKAGE=str(self.package(webgpu_package.VERSION))):
+            self.assertEqual(webgpu_package.package(),self.root/webgpu_package.VERSION)
+        with patch.dict('os.environ',CODEBRIX_WEBGPU_PACKAGE=str(self.package('0.9.0.0'))):
+            with self.assertRaisesRegex(RuntimeError,'0.9.0.0'):webgpu_package.package()
+        with patch.dict('os.environ',CODEBRIX_WEBGPU_PACKAGE=str(self.root)):
+            with self.assertRaisesRegex(RuntimeError,'not an unpacked'):webgpu_package.package()
+
+    def test_programs_linked_to_another_version_are_refused(self):
+        cache=self.root/'CMakeCache.txt';line='CODEBRIX_WEBGPU_PACKAGE:UNINITIALIZED=/home/x/.nuget/packages/'+webgpu_package.ID.lower()+'/'
+        webgpu_package.require_current_build(self.root)
+        cache.write_text('A=1\n'+line+webgpu_package.VERSION+'\n');webgpu_package.require_current_build(self.root)
+        cache.write_text('A=1\n'+line+'0.9.0.0\nB=2\n')
+        with self.assertRaisesRegex(RuntimeError,'0.9.0.0'):webgpu_package.require_current_build(self.root)
+
+    def test_a_pin_left_behind_is_named(self):
+        real=Path.read_text
+        def stale(path,*a,**k):
+            text=real(path,*a,**k)
+            return text.replace(webgpu_package.VERSION,'0.9.0.0') if path.name in ('pins.env','CodeBrix.Graphics3D.Cycles.LinuxX64.nuspec') else text
+        with patch.object(Path,'read_text',stale):errors=webgpu_package.check()
+        self.assertEqual([e.split(':')[0] for e in errors],['native/manylinux/pins.env','build/nuget/CodeBrix.Graphics3D.Cycles.LinuxX64.nuspec'])
 
 
 class DependencyGuardTests(unittest.TestCase):
@@ -95,17 +133,17 @@ class PlatformPackageTests(unittest.TestCase):
 
     def test_macos_arm64_depends_on_core_only(self):
         package_id='CodeBrix.Graphics3D.Cycles.MacOSArm64'+package_check.SUFFIX;core={package_check.CORE:'[1.0.0.0]'}
-        package_check.check_dependencies(package_id,core,'1.0.0.0','1.0.300.210','1.0.335.485')
+        package_check.check_dependencies(package_id,core,'1.0.0.0','2.0.0.0','3.0.0.0')
         with self.assertRaisesRegex(RuntimeError,'dependencies are'):
-            package_check.check_dependencies(package_id,{**core,package_check.WEBGPU:'[1.0.300.210]'},'1.0.0.0','1.0.300.210','1.0.335.485')
+            package_check.check_dependencies(package_id,{**core,package_check.WEBGPU:'[2.0.0.0]'},'1.0.0.0','2.0.0.0','3.0.0.0')
 
     def test_core_depends_on_the_exact_imaging_version_only(self):
-        imaging={package_check.IMAGING:'[1.0.335.485]'}
-        package_check.check_dependencies(package_check.CORE,imaging,'1.0.0.0','1.0.300.210','1.0.335.485')
-        for wrong in [{},{package_check.IMAGING:'1.0.335.485'},{package_check.IMAGING:'[1.0.335.486]'},
-                      {**imaging,package_check.WEBGPU:'[1.0.300.210]'}]:
+        imaging={package_check.IMAGING:'[3.0.0.0]'}
+        package_check.check_dependencies(package_check.CORE,imaging,'1.0.0.0','2.0.0.0','3.0.0.0')
+        for wrong in [{},{package_check.IMAGING:'3.0.0.0'},{package_check.IMAGING:'[3.0.0.1]'},
+                      {**imaging,package_check.WEBGPU:'[2.0.0.0]'}]:
             with self.subTest(dependencies=wrong),self.assertRaisesRegex(RuntimeError,'dependencies are'):
-                package_check.check_dependencies(package_check.CORE,wrong,'1.0.0.0','1.0.300.210','1.0.335.485')
+                package_check.check_dependencies(package_check.CORE,wrong,'1.0.0.0','2.0.0.0','3.0.0.0')
 
     def test_staleness_is_judged_per_profile(self):
         self.assertEqual(package_check.profile_sources('osx-arm64'),('Cycles-with-Metal',metal_sources.METAL_SOURCES))

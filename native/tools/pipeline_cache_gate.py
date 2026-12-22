@@ -396,6 +396,17 @@ def main():
         state['stateGate'] = rows; state['stateGateCacheFiles'] = target.names(cache)
         check('state gate: cold and warm pass with the same results', rows['cold']['rc'] == 0 and rows['warm']['rc'] == 0 and rows['cold']['stdout'] == rows['warm']['stdout'] and json.loads(rows['cold']['stdout'])['passed'], rows)
         check('state gate: a run that asks gets a cache', target.cache_size(cache)[0] > 0, target.names(cache))
+        # Intact data of other pipelines must count as a miss: a hit is judged by the cache's size, with a slack for the entries' order.
+        d = target.path('other-pipeline'); rc, r, _, _ = consumer('dir:'+d)
+        key = r[0].get('key', ''); names = target.names(d+'/'+key)
+        others = [n for n in target.names(cache+'/'+key) if n not in names]
+        if rc == 0 and len(names) == 1 and others:
+            target.write(d+'/'+key+'/'+names[0], target.read(cache+'/'+key+'/'+others[0]))
+            first = consumer('dir:'+d); second = consumer('dir:'+d)
+            check("another pipeline's data is a miss, the pipeline is added, then a hit",
+                  first[0] == 0 and first[1][0]['hits'] == 0 and first[1][0]['misses'] == 1 and first[1][0]['saves'] == 1 and first[1][0]['loadedBytes'] > 0
+                  and second[0] == 0 and second[1][0]['hits'] == 1 and second[1][0]['saves'] == 0, dict(first=first[1], second=second[1]))
+        else: check("another pipeline's data: the state gate left a file to use", False, dict(rc=rc, names=names, others=others[:3]))
 
     def film_gate():
         # glass_render's film does not vary from run to run (native/DEVICE.md), so here the bits themselves are compared.

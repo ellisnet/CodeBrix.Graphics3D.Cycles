@@ -25,8 +25,9 @@ verifies. The host must not link Metal itself; only the runtime does.
 """
 import argparse,importlib.util,json,platform,re,shutil,subprocess,sys,tempfile,time
 from pathlib import Path
-REPO=Path(__file__).resolve().parents[2];sys.path.insert(0,str(REPO/'tools/dependencies'))
+REPO=Path(__file__).resolve().parents[2];sys.path.insert(0,str(REPO/'tools/dependencies'));sys.path.insert(0,str(REPO/'tools'))
 from macos_checks import linked,tool
+import webgpu_package
 spec=importlib.util.spec_from_file_location('macos_x64_dependencies',REPO/'tools/dependencies/build_macos_x64.py')
 deps=importlib.util.module_from_spec(spec);spec.loader.exec_module(deps)
 sha,save=deps.sha,deps.save
@@ -34,7 +35,7 @@ BASE=REPO/'native/work/macos/osx-x64';BUILD=BASE/'host/build';PREFIX=BASE/'depen
 TARGET=REPO/'native/binaries/osx-x64';HOST='libcodebrix_cycles_host.dylib'
 RUNTIME_NAME='libcodebrix_wgpu.dylib'
 RUNTIME_SHA256='840a106d54fe479c255ecb98d51cee192a9044c3d0411fc1535f9ff0b8abbb82'
-RUNTIME_PACKAGE=dict(id='CodeBrix.WebGpu.Native.MitLicenseForever',version='1.0.300.210',path='runtimes/osx-x64/native/'+RUNTIME_NAME,sha256=RUNTIME_SHA256)
+RUNTIME_PACKAGE=dict(id=webgpu_package.ID,version=webgpu_package.VERSION,path='runtimes/osx-x64/native/'+RUNTIME_NAME,sha256=RUNTIME_SHA256)
 # Shipped dylib name prefix -> third_party/dependencies.json component (as for osx-arm64).
 COMPONENTS=[('libcodebrix_cycles_host','cycles'),('libOpenImageIO','oiio'),('libOpenColorIO','ocio'),('libOpenEXR','openexr'),
  ('libIex','openexr'),('libIlmThread','openexr'),('libImath','imath'),('libboost_','boost'),('libexpat','expat'),

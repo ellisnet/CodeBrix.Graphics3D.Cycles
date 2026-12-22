@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "cycles_host.h"
 #include "host_errors.h"
+#include "../src/gpu_lock.h"
+#include "../src/gpu_selection.h"
 #include "device/device.h"
 #include "scene/scene.h"
 #include "scene/background.h"
@@ -334,6 +336,13 @@ struct Host {
   bool explicit_viewplane = false;
   // cbc_host_render_time_limit: seconds, 0 for none (SessionParams::time_limit of every render and bake).
   double time_limit = 0;
+  // cbc_host_gpu_lock (PROVISIONAL): when renders and bakes take the GPU's lock (native/src/gpu_lock.h) and what they do
+  // when another render has it. For the device report: the seconds the last render or bake waited, and why the automatic
+  // lock could not be made (empty: it could).
+  uint32_t gpu_lock = CBC_GPU_LOCK_AUTO, gpu_busy = CBC_GPU_BUSY_WAIT;
+  bool gpu_lock_set = false;
+  double gpu_waited = 0;
+  std::string gpu_lock_problem;
   // A render or bake has loaded images into the scene's image manager (cbc_host_texture_limit, PROVISIONAL): Cycles does
   // not load an image again once it has loaded it, so the texture limit is fixed from then on.
   bool images_loaded = false;
@@ -611,6 +620,77 @@ struct CancelWatch {
     }
   }
 };
+#ifdef WITH_WEBGPU
+}
+namespace ccl {
+// Defined with the WebGPU device (native/cycles/device.cpp).
+bool webgpu_gpu_identity(Device *device, std::string &address, uint32_t &vendor, uint32_t &id);
+void webgpu_finish(Device *device);
+}
+namespace {
+#endif
+// When the host's renders take the GPU's lock: cbc_host_gpu_lock, else CODEBRIX_CYCLES_GPU_LOCK, else automatic.
+[[maybe_unused]] cbc::GpuLockUse gpu_lock_use(const Host &host) {
+  static_assert(int(cbc::GpuLockUse::Automatic) == CBC_GPU_LOCK_AUTO && int(cbc::GpuLockUse::Always) == CBC_GPU_LOCK_ALWAYS &&
+                int(cbc::GpuLockUse::Never) == CBC_GPU_LOCK_NEVER);
+  if (host.gpu_lock_set) return cbc::GpuLockUse(host.gpu_lock);
+  const char *text = std::getenv("CODEBRIX_CYCLES_GPU_LOCK");
+  try { return cbc::parse_gpu_lock_use(text ? text : ""); }
+  catch (const std::invalid_argument &error) { throw Failure(CBC_INVALID, error.what()); }
+}
+// Spans a render or bake: marks the host as rendering, so that a cancel request is accepted from here on, and holds the
+// GPU's lock (cbc_host_gpu_lock, PROVISIONAL) from before the device is touched until everything submitted to it is done.
+struct ActiveRender {
+  Host &host;
+  std::unique_ptr<cbc::GpuLock> lock;
+  explicit ActiveRender(Host &h) : host(h) {
+    { std::lock_guard guard(host.cancel_mutex); host.cancellation = false; }
+    host.tiled_reads->begin(); host.gpu_waited = 0; host.gpu_lock_problem.clear();
+    host.rendering = true;
+    try { take_gpu(); } catch (...) { lock.reset(); host.rendering = false; throw; }
+  }
+  ~ActiveRender() {
+#ifdef WITH_WEBGPU
+    if (lock) { try { webgpu_finish(host.session->device.get()); } catch (...) {} }
+#endif
+    lock.reset(); host.rendering = false;
+  }
+  ActiveRender(const ActiveRender &) = delete;
+  ActiveRender &operator=(const ActiveRender &) = delete;
+  void take_gpu() {
+#ifdef WITH_WEBGPU
+    std::string address; uint32_t vendor = 0, id = 0;
+    if (!webgpu_gpu_identity(host.session->device.get(), address, vendor, id)) return;
+    const cbc::GpuLockUse use = gpu_lock_use(host);
+    if (!cbc::gpu_lock_applies(use, vendor, id)) return;
+    try {
+      auto taking = std::make_unique<cbc::GpuLock>(address);
+      if (!taking->try_acquire()) {
+        const std::string name = address.empty() ? std::string("GPU") : "GPU " + address;
+        require(host.gpu_busy != CBC_GPU_BUSY_FAIL, ("The " + name + " is busy: another Cycles render is using it").c_str(), CBC_BUSY);
+        { std::lock_guard events(host.event_mutex); host.emit(CBC_EVENT_STATUS, 0, 0, "Waiting for the " + name + ": another Cycles render is using it"); }
+        const auto start = std::chrono::steady_clock::now();
+        const auto waited = [&] { host.gpu_waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
+        do {
+          std::unique_lock guard(host.cancel_mutex);
+          const bool stop = host.cancel_signal.wait_for(guard, std::chrono::milliseconds(20), [&] { return host.cancellation.load() || host.closing.load(); });
+          waited();
+          require(!stop, "Cancelled while waiting for the GPU", CBC_CANCELLED);
+        } while (!taking->try_acquire());
+        waited();
+      }
+      lock = std::move(taking);
+    }
+    catch (const Failure &) { throw; }
+    catch (const std::runtime_error &error) {
+      // The caller asked for the lock: rendering without it would not be what was asked. The automatic one only lowers a
+      // risk, so the render goes on and the device report says so.
+      require(use != cbc::GpuLockUse::Always, (std::string("The GPU lock is not available: ") + error.what()).c_str(), CBC_FAILED);
+      host.gpu_lock_problem = error.what();
+    }
+#endif
+  }
+};
 std::mutex hosts_mutex;
 std::map<CBCHost, std::shared_ptr<Host>> hosts;
 std::once_flag exit_hook;
@@ -758,6 +838,8 @@ std::string webgpu_adapter_report_json(Device *device);
 std::string wgsl_arithmetic();
 bool webgpu_recover(Device *device, std::string &reason);
 std::string webgpu_unavailable_reason();
+void host_gpu_request(const char *address);
+std::string webgpu_gpus_json();
 }
 #endif
 #ifdef WITH_METAL
@@ -817,6 +899,17 @@ std::string device_report(Host &host) {
     // renders and bakes, the full frames it read back, and the tiles it holds now (0 outside a render).
     out << ",\"tiledRendering\":{\"tileSize\":" << host.tile_size << ",\"tilesKeptInMemory\":" << host.tiles_kept
         << ",\"framesReadBack\":" << host.frames_read << ",\"tilesHeld\":" << codebrix_memory_tiles(host.session->path_tracer(), false) << '}';
+#ifdef WITH_WEBGPU
+    // The GPU's lock (cbc_host_gpu_lock, PROVISIONAL): whether this host's renders take it, and how the last one fared.
+    std::string address; uint32_t vendor = 0, id = 0;
+    if (webgpu_gpu_identity(device, address, vendor, id)) {
+      const cbc::GpuLockUse use = gpu_lock_use(host);
+      out << ",\"gpuLock\":{\"use\":\"" << cbc::gpu_lock_use_name(use) << "\",\"active\":" << (cbc::gpu_lock_applies(use, vendor, id) ? "true" : "false")
+          << ",\"whenBusy\":\"" << (host.gpu_busy == CBC_GPU_BUSY_FAIL ? "fail" : "wait") << "\",\"lastWaitSeconds\":" << host.gpu_waited << ",\"problem\":";
+      if (host.gpu_lock_problem.empty()) out << "null"; else json_text(out, host.gpu_lock_problem.c_str());
+      out << '}';
+    }
+#endif
     out << '}';
     return out.str();
 }
@@ -885,7 +978,9 @@ extern "C" int cbc_host_error(char *buffer, uint64_t capacity, uint64_t *require
   if (capacity < *required) return CBC_SMALL_BUFFER;
   std::memcpy(buffer, last_error, size_t(*required)); return CBC_OK;
 }
-extern "C" int cbc_host_create(const CBCHostConfig *config, CBCHost *out) {
+namespace {
+// Creates a host; gpu is a normalized GPU address, or empty for the automatic choice.
+int create_host(const CBCHostConfig *config, const char *gpus, CBCHost *out) {
   if (out) *out = 0;
   return boundary([&] {
     // CBCHostConfig is 40 bytes with the trailing flags (PROVISIONAL); the 32 bytes before them are accepted as no flags,
@@ -902,6 +997,12 @@ extern "C" int cbc_host_create(const CBCHostConfig *config, CBCHost *out) {
             config->backend == CBC_HOST_GPU || config->backend == CBC_HOST_CPU, "Explicit backend selection required");
     const uint32_t backend = config->backend == CBC_HOST_GPU ? gpu_backend() : config->backend;
     require(backend != 0, "This binary has no GPU backend", CBC_UNSUPPORTED);
+    std::vector<std::string> chosen;
+    try { chosen = cbc::parse_gpu_list(gpus ? gpus : ""); }
+    catch (const std::invalid_argument &e) { throw Failure(CBC_INVALID, e.what()); }
+    require(chosen.empty() || backend != CBC_HOST_METAL, "A Mac with Apple Silicon has one GPU, which needs no choice", CBC_UNSUPPORTED);
+    require(chosen.empty() || backend == CBC_HOST_WEBGPU, "A GPU can be chosen only for a GPU backend");
+    require(chosen.size() <= 1, "Rendering one scene on several GPUs is not supported yet; create one host for each GPU", CBC_UNSUPPORTED);
 #ifdef __APPLE__
     require(supported_macos(), "This library requires macOS 15.0 or later", CBC_UNSUPPORTED);
     initialize_paths();
@@ -920,11 +1021,17 @@ extern "C" int cbc_host_create(const CBCHostConfig *config, CBCHost *out) {
     auto host = std::make_shared<Host>();
     auto type = backend == CBC_HOST_WEBGPU ? DEVICE_WEBGPU : backend == CBC_HOST_METAL ? DEVICE_METAL : DEVICE_CPU;
     host->backend = backend; host->flags = flags;
+#ifdef WITH_WEBGPU
+    // Seen by the device list below, on this thread only.
+    ccl::host_gpu_request(chosen.empty() ? "" : chosen[0].c_str());
+    struct Forget { ~Forget() { ccl::host_gpu_request(""); } } forget;
+#endif
     auto devices = Device::available_devices(DeviceTypeMask(1 << type));
 #ifdef WITH_WEBGPU
     if (devices.empty() && type == DEVICE_WEBGPU) {
       // Keep the WebGPU device's own reason (ABI mismatch, no adapter, a limit) in the message.
       const std::string reason = webgpu_unavailable_reason();
+      require(reason.find("No GPU has the address") == std::string::npos, reason.c_str(), CBC_NOT_FOUND);
       require(reason.empty(), ("Requested device is unavailable: " + reason).c_str(), CBC_UNSUPPORTED);
     }
 #endif
@@ -976,6 +1083,32 @@ extern "C" int cbc_host_create(const CBCHostConfig *config, CBCHost *out) {
     (void)NodeType::type_names();
     std::call_once(exit_hook, [] { require(register_exit_hook(), "Cannot register native cleanup", CBC_FAILED); });
     auto id = new_id(); { std::lock_guard lock(hosts_mutex); hosts.emplace(id, std::move(host)); } *out = id;
+  });
+}
+}
+extern "C" int cbc_host_create(const CBCHostConfig *config, CBCHost *out) { return create_host(config, nullptr, out); }
+extern "C" int cbc_host_create_on_gpus(const CBCHostConfig *config, const char *gpus, CBCHost *out) { return create_host(config, gpus, out); }
+extern "C" int cbc_host_gpus_json(char *json, uint64_t capacity, uint64_t *required) {
+  return boundary([&] {
+    require(required && (!capacity || json), "Invalid result buffer or size pointer");
+#ifdef __APPLE__
+    require(supported_macos(), "This library requires macOS 15.0 or later", CBC_UNSUPPORTED);
+#endif
+    std::string gpus = "[]";
+#ifdef WITH_WEBGPU
+    // No adapter at all is an empty list; a runtime that cannot be used is an error.
+    try { gpus = webgpu_gpus_json(); }
+    catch (const std::exception &e) { if (std::string(e.what()).rfind("No hardware ", 0) != 0) throw Failure(CBC_FAILED, e.what()); }
+#elif defined(WITH_METAL)
+    std::lock_guard configuration_lock(configuration_mutex);
+    const auto devices = Device::available_devices(DEVICE_MASK_METAL);
+    if (!devices.empty()) {
+      std::ostringstream out; out << "[{\"address\":null,\"name\":"; json_text(out, devices[0].description.c_str());
+      out << ",\"driver\":\"Metal\",\"kind\":\"integrated\",\"vendorId\":0,\"deviceId\":0,\"drivesDisplay\":null,\"displays\":[],\"automatic\":true}]";
+      gpus = out.str();
+    }
+#endif
+    copy_text("{\"schemaVersion\":1,\"gpus\":" + gpus + "}", json, capacity, required);
   });
 }
 extern "C" int cbc_host_color_config_path(const char *path) {
@@ -1317,6 +1450,13 @@ extern "C" int cbc_host_render_time_limit(CBCHost handle, double seconds) {
     host.time_limit = seconds;
   });
 }
+extern "C" int cbc_host_gpu_lock(CBCHost handle, uint32_t use, uint32_t when_busy) {
+  return edit(handle, [&](Host &host) {
+    require(use <= CBC_GPU_LOCK_NEVER, "Unknown use of the GPU lock");
+    require(when_busy <= CBC_GPU_BUSY_FAIL, "Unknown behaviour for a busy GPU");
+    host.gpu_lock = use; host.gpu_busy = when_busy; host.gpu_lock_set = true;
+  });
+}
 extern "C" int cbc_host_curve_subdivisions(CBCHost handle, uint32_t subdivisions) {
   return edit(handle, [&](Host &host) {
     require(subdivisions <= 4, "Curve subdivisions must be 0 to 4 (1 to 16 ribbon sections per segment)");
@@ -1556,6 +1696,8 @@ extern "C" int cbc_host_render(CBCHost handle, const CBCRenderConfig *config, fl
     require(config->width && config->height && config->width <= 32768 && config->height <= 32768 && config->samples && config->samples <= INT_MAX, "Invalid render dimensions or sample count");
     require(rgba && count == uint64_t(config->width) * config->height * 4 && count <= SIZE_MAX / sizeof(float), "Incorrect output buffer size");
     validate_geometry(host);
+    host.requested_samples = config->samples;
+    ActiveRender active(host);
     // Restore baked geometry whose fresh-scene bake differs and capture the
     // authored attributes of geometry this render may bake (host_edits.inc).
     struct Prune { Host &host; ~Prune() { prune_bakes(host); } } prune{host};
@@ -1563,7 +1705,6 @@ extern "C" int cbc_host_render(CBCHost handle, const CBCRenderConfig *config, fl
     host.prepare_graphs();
     WorldVolumeLight world_light{*host.session->scene}; world_volume_light(host, world_light);
     auto &session = *host.session; auto &scene = *session.scene;
-    host.requested_samples = config->samples;
     recover_device(host);
     // Restore displaced meshes Cycles is about to displace again, after the recovery's complete update (host_edits.inc).
     reconcile_displacement(host);
@@ -1607,7 +1748,7 @@ extern "C" int cbc_host_render(CBCHost handle, const CBCRenderConfig *config, fl
     BufferParams buffers; buffers.width = buffers.full_width = buffers.window_width = int(config->width);
     buffers.height = buffers.full_height = buffers.window_height = int(config->height);
     host.result = Result{}; host.result.width = buffers.width; host.result.height = buffers.height;
-    host.result.pixels.assign(size_t(count), -1000.0f); host.cancellation = false; host.tiled_reads->begin();
+    host.result.pixels.assign(size_t(count), -1000.0f);
     if (!whole) {
       buffers.full_x = region_x; buffers.full_y = region_y;
       buffers.width = buffers.window_width = region_width; buffers.height = buffers.window_height = region_height;
@@ -1629,8 +1770,7 @@ extern "C" int cbc_host_render(CBCHost handle, const CBCRenderConfig *config, fl
       value.pixels.assign(size_t(config->width) * config->height * value.components, 0.0f);
       host.result.passes.push_back(std::move(value));
     }
-    host.requested_samples = config->samples; host.last_sample = -1; host.last_status.clear();
-    struct Active { Host &host; Active(Host &h) : host(h) { host.rendering = true; } ~Active() { host.rendering = false; } } active(host);
+    host.last_sample = -1; host.last_status.clear();
     // Film events of a progressive host (CBC_HOST_PROGRESSIVE_RESULTS) for this render only.
     struct Films {
       Host &host;

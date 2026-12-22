@@ -2149,6 +2149,62 @@ public class GpuRenderTests(ITestOutputHelper output)
         plain.IsFaulted.Should().BeFalse();
     }
 
+    // Two scenes that keep the GPU to themselves never render at the same time: the second one fails at once, or waits and
+    // can be cancelled while it waits, and renders as usual when the first one has finished.
+    [Fact]
+    public async Task a_render_that_keeps_the_gpu_to_itself_makes_the_next_one_wait_or_fail()
+    {
+        //Arrange
+        using CyclesScene first = CreateGpuScene();
+        if (first.Backend != Backend.WebGpu) Assert.Skip("The GPU lock is for the WebGPU backend.");
+        using CyclesScene second = CreateGpuScene();
+        WebGpuValidationScenes.Build(first, WebGpuValidationScenes.DiffuseSun);
+        WebGpuValidationScenes.Build(second, WebGpuValidationScenes.DiffuseSun);
+        first.GpuLock = GpuLockUse.Always;
+        second.GpuLock = GpuLockUse.Always;
+        TaskCompletionSource rendering = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.RenderEventReceived += (_, e) => { if (e.Kind == RenderEventKind.Progress && e.SamplesDone > 0) rendering.TrySetResult(); };
+        second.RenderEventReceived += (_, e) => { if (e.Message.StartsWith("Waiting for the GPU", StringComparison.Ordinal)) waiting.TrySetResult(); };
+        using CancellationTokenSource stopFirst = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        using CancellationTokenSource stopSecond = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        RenderSettings endless = new(WebGpuValidationScenes.Settings.Width, WebGpuValidationScenes.Settings.Height, 100_000_000);
+
+        //Act / Assert
+        Task<FilmBuffer> holder = first.RenderAsync(endless, null, stopFirst.Token);
+        await rendering.Task.WaitAsync(TimeSpan.FromMinutes(2), Token);
+
+        second.FailWhenGpuIsBusy = true;
+        Func<Task> refused = () => second.RenderAsync(WebGpuValidationScenes.Settings, null, Token);
+        NativeFailure busy = (await refused.Should().ThrowAsync<NativeFailure>()).Which;
+        busy.NativeStatus.Should().Be(NativeStatus.Busy);
+        busy.Message.Should().Contain("another Cycles render is using it");
+
+        second.FailWhenGpuIsBusy = false;
+        Task<FilmBuffer> queued = second.RenderAsync(WebGpuValidationScenes.Settings, null, stopSecond.Token);
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        await stopSecond.CancelAsync();
+        Func<Task> cancelled = () => queued;
+        await cancelled.Should().ThrowAsync<OperationCanceledException>();
+        holder.IsCompleted.Should().BeFalse();
+
+        Task<FilmBuffer> next = second.RenderAsync(WebGpuValidationScenes.Settings, null, Token);
+        await Task.Delay(200, Token);
+        next.IsCompleted.Should().BeFalse();
+        await stopFirst.CancelAsync();
+        Func<Task> stopped = () => holder;
+        await stopped.Should().ThrowAsync<OperationCanceledException>();
+        FilmBuffer film = await next;
+
+        Judge(second, WebGpuValidationScenes.DiffuseSun, film, RenderCpu(WebGpuValidationScenes.DiffuseSun)).PracticalFailures.Should().Be(0);
+        second.IsFaulted.Should().BeFalse();
+        using JsonDocument report = JsonDocument.Parse(second.Host.DeviceReportJson());
+        JsonElement gpuLock = report.RootElement.GetProperty("gpuLock");
+        gpuLock.GetProperty("active").GetBoolean().Should().BeTrue();
+        gpuLock.GetProperty("lastWaitSeconds").GetDouble().Should().BeGreaterThan(0.1);
+        gpuLock.GetProperty("problem").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
     // Records reports on the reporting thread, so the last report is known when the task completes.
     private sealed class SynchronousProgress(ConcurrentQueue<RenderProgress> reports) : IProgress<RenderProgress>
     {
