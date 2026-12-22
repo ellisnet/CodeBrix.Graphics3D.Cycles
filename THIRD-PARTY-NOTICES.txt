@@ -251,14 +251,14 @@ Attribution: Microsoft Corporation; LLVM Team, University of Illinois at Urbana-
 Conditions: Binary redistribution reproduces the LLVM Release License (University of Illinois/NCSA) notice, conditions and disclaimer; dxil.dll and the separately licensed LICENSE-MS.txt material are not imported.
 Notices: third_party/licenses/DirectXShaderCompiler-LICENSE-LLVM.txt
 
-CodeBrix.Graphics3D.Gltf2.MitLicenseForever 1.0.290.996
+CodeBrix.Graphics3D.Gltf2.MitLicenseForever 1.0.340.1047
 Origin: https://github.com/ellisnet/CodeBrix.Graphics3D.Gltf2
 Selected license: MIT
 Use: External test-only glTF scene preparation; no managed dependency in native renderer.
 Attribution: Vicente Penades; Jeremy Ellis and contributors.
 Notices: third_party/licenses/Gltf2-THIRD-PARTY-NOTICES.txt
 
-CodeBrix.Imaging.ApacheLicenseForever 1.0.335.485
+CodeBrix.Imaging.ApacheLicenseForever 1.0.354.1340
 Origin: https://github.com/ellisnet/CodeBrix.Imaging
 Selected license: Apache-2.0
 Use: Managed dependency of the library and its Core NuGet package (exact version, declared by the package; a separate package with its own notices, nothing of it is bundled): the OpenColorIO colour-management provider implements its view-transform interfaces and FilmBuffer.ToSceneLinearFilm returns its film type. Also used by the glTF example tool (tools/gltf) and the managed tests to decode glTF texture images (PNG, JPEG) to RGBA8 for the Cycles image API. Not used by the native renderer.
@@ -1559,7 +1559,7 @@ its own LICENSE and THIRD-PARTY-NOTICES.txt. No WebGPU implementation is vendore
 by this parity work.
 
 The test-only GltfImport application consumes the unchanged
-CodeBrix.Graphics3D.Gltf2.MitLicenseForever 1.0.290.996 NuGet package (MIT).
+CodeBrix.Graphics3D.Gltf2.MitLicenseForever 1.0.340.1047 NuGet package (MIT).
 It is not part of the native renderer, and its package sources/binary are not
 vendored here. That package retains the notices for Vicente Penades and Jeremy
 Ellis and contributors.
@@ -105257,6 +105257,43 @@ The grayscale_public_university fixture is by Arnold and Richter Cine
 Technik GmbH, under CC Attribution 3.0. The upstream fixture was converted
 to grayscale and lossy compression was applied.
 
+
+VARIABLE FONT TEST ASSETS (repository only)
+==========================================
+Three variable fonts are embedded in the test project to test variable-font
+support. They are used for testing only and are never packed into NuGet.
+Each font keeps its own licence file beside it; the fonts are not relicensed
+as Apache-2.0. All three are under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org).
+
+tests/CodeBrix.Imaging.Tests/SampleFiles/fonts/RobotoVariable/
+  Roboto.ttf and OFL.txt, copied from the CodeBrix.Platform.Fonts.Roboto
+  font repository (src/CodeBrix.Platform.Fonts.Roboto/Fonts/Roboto.ttf and
+  its OFL.txt). Copyright 2011 The Roboto Project Authors
+  (https://github.com/googlefonts/roboto-classic).
+
+tests/CodeBrix.Imaging.Tests/SampleFiles/fonts/SourceCodeProCff2/
+  SourceCodeVF-Upright.otf and LICENSE.md, from Adobe's source-code-pro
+  repository, release branch (VF/SourceCodeVF-Upright.otf and LICENSE.md).
+  (c) 2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+
+tests/CodeBrix.Imaging.Tests/SampleFiles/fonts/SourceSerif4Cff2/
+  SourceSerif4Variable-Roman.otf and LICENSE.md, from Adobe's source-serif
+  repository, release branch (VAR/SourceSerif4Variable-Roman.otf and
+  LICENSE.md). Copyright 2014 - 2023 Adobe (http://www.adobe.com/), with
+  Reserved Font Name 'Source'.
+
+The fonts are byte-for-byte copies; the licence texts are unchanged apart
+from line endings (LF, as for every text file in this repository).
+
+The variable-font support itself (src/CodeBrix.Imaging/Fonts/Tables/
+Variations, the CFF2 reader and the instance code in StreamFontMetrics) is
+original CodeBrix code written from the OpenType specification; no code was
+taken from other font engines. Expected values in the variable-font tests
+were computed once from the test fonts with fontTools (MIT), run outside the
+repository as an independent reference; fontTools is not a dependency and no
+fontTools code is included.
+
 ================================================================================
 View transforms (src/CodeBrix.Imaging/ViewTransforms)
 ================================================================================
@@ -105292,7 +105329,7 @@ Jeremy supplied `~/GitHome/Oasys/Assets/ForestCommunity` for rendering tests.
 `work/asset-catalog.json`. It found 706 glTF/GLB documents, 696 with images,
 without metadata parse errors. The inventory itself is not a renderer validation
 or a fresh full load through Gltf2. Three models have now been strictly loaded
-with Gltf2 1.0.290.996 and rendered through the native clay geometry gate:
+with an earlier Gltf2 release and rendered through the native clay geometry gate:
 bench, lime and ceramic home. See [measured results](README.md#models-supplied-by-jeremy).
 
 Use `CodeBrix.Graphics3D.Gltf2.MitLicenseForever` to prepare imported test

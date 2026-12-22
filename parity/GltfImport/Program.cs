@@ -70,7 +70,7 @@ var report = new
     source = path,
     sourceSha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path))),
     loaderPackage = "CodeBrix.Graphics3D.Gltf2.MitLicenseForever",
-    loaderVersion = "1.0.290.996", validation = "Strict",
+    loaderVersion = "1.0.340.1047", validation = "Strict",
     geometryOnly = true, rendering = "Native Cycles BVH preparation and native WebGPU clay shading",
     triangles = assignments.Count, rigidInstances = instances,
     worldBounds = new[] { new[] { minimum.X, minimum.Y, minimum.Z }, new[] { maximum.X, maximum.Y, maximum.Z } },

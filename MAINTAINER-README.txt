@@ -972,8 +972,8 @@ ANDROID VALIDATION APP
 AndroidHost is a template, not a standalone build:
 native/tools/build_android_app.py copies it, generates callable checks from
 HostLifecycle/Program.cs and ImageModes/Program.cs, and builds a diagnostic APK
-that consumes the wrapper and native host on Android ARM64 and x64 (minimum API
-33). By default the app runs the explicit CPU reference suite below. Launched
+that consumes the wrapper and native host on Android ARM64 and x64. It targets
+net11.0-android37.1 (minimum API 33). By default the app runs the explicit CPU reference suite below. Launched
 with the intent extra `mode=webgpu` (android_app_gate.py --mode webgpu) it
 instead renders the three WebGPU validation scenes (glass sphere, diffuse with a
 sun, textured plane through image upload; WebGpuValidationScenes.cs, shared with
@@ -998,7 +998,9 @@ while their fixture inputs still match. Build and inspect a new APK with:
 
 The builder audits the current native inputs when --native-review is omitted.
 An existing matching review directory can be supplied explicitly. The recipe
-requires the installed Linux x64 build tools, the pinned NDK, the .NET
+requires the installed Linux x64 build tools, the pinned NDK, ISPC (on PATH or
+named by CODEBRIX_ISPC), the .NET runtime packs for Android already restored
+into the NuGet cache (building any net11.0-android37.1 app restores them), the .NET
 SDK/Android workload and runtime-pack versions recorded in the script, Java and
 the Android build-tools recorded there. NuGet feeds are cleared for this test
 build. No renderer or dependency implementation source is fetched.

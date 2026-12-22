@@ -1051,6 +1051,43 @@ The grayscale_public_university fixture is by Arnold and Richter Cine
 Technik GmbH, under CC Attribution 3.0. The upstream fixture was converted
 to grayscale and lossy compression was applied.
 
+
+VARIABLE FONT TEST ASSETS (repository only)
+==========================================
+Three variable fonts are embedded in the test project to test variable-font
+support. They are used for testing only and are never packed into NuGet.
+Each font keeps its own licence file beside it; the fonts are not relicensed
+as Apache-2.0. All three are under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org).
+
+tests/CodeBrix.Imaging.Tests/SampleFiles/fonts/RobotoVariable/
+  Roboto.ttf and OFL.txt, copied from the CodeBrix.Platform.Fonts.Roboto
+  font repository (src/CodeBrix.Platform.Fonts.Roboto/Fonts/Roboto.ttf and
+  its OFL.txt). Copyright 2011 The Roboto Project Authors
+  (https://github.com/googlefonts/roboto-classic).
+
+tests/CodeBrix.Imaging.Tests/SampleFiles/fonts/SourceCodeProCff2/
+  SourceCodeVF-Upright.otf and LICENSE.md, from Adobe's source-code-pro
+  repository, release branch (VF/SourceCodeVF-Upright.otf and LICENSE.md).
+  (c) 2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+
+tests/CodeBrix.Imaging.Tests/SampleFiles/fonts/SourceSerif4Cff2/
+  SourceSerif4Variable-Roman.otf and LICENSE.md, from Adobe's source-serif
+  repository, release branch (VAR/SourceSerif4Variable-Roman.otf and
+  LICENSE.md). Copyright 2014 - 2023 Adobe (http://www.adobe.com/), with
+  Reserved Font Name 'Source'.
+
+The fonts are byte-for-byte copies; the licence texts are unchanged apart
+from line endings (LF, as for every text file in this repository).
+
+The variable-font support itself (src/CodeBrix.Imaging/Fonts/Tables/
+Variations, the CFF2 reader and the instance code in StreamFontMetrics) is
+original CodeBrix code written from the OpenType specification; no code was
+taken from other font engines. Expected values in the variable-font tests
+were computed once from the test fonts with fontTools (MIT), run outside the
+repository as an independent reference; fontTools is not a dependency and no
+fontTools code is included.
+
 ================================================================================
 View transforms (src/CodeBrix.Imaging/ViewTransforms)
 ================================================================================

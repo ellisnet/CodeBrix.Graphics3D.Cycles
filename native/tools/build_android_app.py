@@ -11,11 +11,17 @@ from device_gate import sha,save
 from render_gate import inputs
 from android_toolchain import AndroidToolchain,TARGETS
 
-SDK_PACKS=[Path('/usr/share/dotnet/packs')/(name+'/'+version) for name,version in [
- ('Microsoft.Android.Runtime.Mono.36.android-arm64','36.1.118'),
- ('Microsoft.Android.Runtime.Mono.36.android-x64','36.1.118'),
- ('Microsoft.NETCore.App.Runtime.Mono.android-arm64','10.0.14'),
- ('Microsoft.NETCore.App.Runtime.Mono.android-x64','10.0.14')]]
+# The runtime packs a net11.0-android37.1 build (CoreCLR) takes its libraries from: the Android packs come with
+# the .NET Android workload, the .NET runtime packs are restored into the NuGet cache.
+DOTNET_PACKS=Path('/usr/share/dotnet/packs')
+NUGET_PACKAGES=Path(os.environ.get('NUGET_PACKAGES') or Path.home()/'.nuget/packages')
+SDK_PACKS=[DOTNET_PACKS/name/'37.2.65' for name in [
+ 'Microsoft.Android.Runtime.37.android',
+ 'Microsoft.Android.Runtime.CoreCLR.37.android-arm64',
+ 'Microsoft.Android.Runtime.CoreCLR.37.android-x64']]
+SDK_PACKS+=[NUGET_PACKAGES/name/'11.0.1' for name in [
+ 'microsoft.netcore.app.runtime.android-arm64',
+ 'microsoft.netcore.app.runtime.android-x64']]
 
 
 def replace_once(text,old,new):
@@ -46,12 +52,12 @@ def checks(source,name):
 
 def inspect(apk,app,payload,native,notices):
     sdk_names={'libSystem.Globalization.Native.so','libSystem.IO.Compression.Native.so','libSystem.Native.so',
-      'libSystem.Security.Cryptography.Native.Android.so','libmono-component-debugger.so','libmono-component-hot_reload.so',
-      'libmono-component-marshal-ilgen.so','libmonosgen-2.0.so','libmonodroid.so','libxamarin-debug-app-helper.so'}
+      'libSystem.Security.Cryptography.Native.Android.so','libclrjit.so','libcoreclr.so','libmscordaccore.so',
+      'libmscordbi.so','libmonodroid.so'}
     sdk_files={}
     for root in SDK_PACKS:
         for p in root.rglob('*.so'):
-            if p.name in sdk_names or p.name=='libmono-android.debug.so':sdk_files.setdefault(sha(p),[]).append(str(p))
+            if p.name in sdk_names or p.name=='libnet-android.debug.so':sdk_files.setdefault(sha(p),[]).append(str(p))
     expected={'lib/'+TARGETS[row['rid']][0]+'/'+Path(row['staged']).name:row['stagedSha256'] for row in native}
     rows=[]
     with zipfile.ZipFile(apk) as package:
@@ -78,10 +84,10 @@ def inspect(apk,app,payload,native,notices):
                 assert digest in sdk_files,name
                 origin='installed .NET Android runtime pack';paths=sdk_files[digest]
             elif name not in expected:
-                assert Path(name).name.startswith('lib_') or Path(name).name in {'libarc.bin.so','libxamarin-app.so'},name
+                assert Path(name).name.startswith('lib_') or Path(name).name in {'libarc.bin.so','libxamarin-app.so','libassembly-store.so'},name
                 origin='SDK-generated managed assembly/data container'
             rows.append(dict(entry=name,sha256=digest,origin=origin,runtimePackPaths=paths,loadSegmentAlignment=loads))
-    aapt=Path.home()/'Android/Sdk/build-tools/36.1.0/aapt'
+    aapt=Path.home()/'Android/Sdk/build-tools/37.0.0/aapt'
     badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
     (app/'apk-badging.txt').write_text(badging)
     assert "sdkVersion:'33'" in badging
@@ -166,7 +172,8 @@ def main():
         for root in SDK_PACKS:
             for name in ['LICENSE.TXT','THIRD-PARTY-NOTICES.TXT']:
                 path=root/name
-                if path.exists():notice_sources.append((path,Path('notices/dotnet')/root.relative_to('/usr/share/dotnet/packs')/name))
+                assert path.is_file(),path
+                notice_sources.append((path,Path('notices/dotnet')/root.parent.name/root.name/name))
         notice_sources += [(Path('/usr/share/dotnet')/name,Path('notices/dotnet')/name) for name in ['LICENSE.txt','ThirdPartyNotices.txt']]
         notice_sources.append((AndroidToolchain('android-arm64').root/'NOTICE',Path('notices/ndk-NOTICE.txt')))
         for path,name in notice_sources:
@@ -181,7 +188,7 @@ def main():
         save(out/'invocation.json',dict(sourceSha256=source_pin,inputSha256=pins,stagedSha256=staged,command=command))
         state['phase']='build';save(out/'status.json',state)
         with (out/'build.log').open('w') as log:subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=600)
-        apk=app/'bin/Debug/net10.0-android'/(args.application_id+'-Signed.apk')
+        apk=app/'bin/Debug/net11.0-android37.1'/(args.application_id+'-Signed.apk')
         state['phase']='inspect';save(out/'status.json',state);inspect(apk,app,payload,native,notices)
         assert inputs()==source_pin
         assert all(sha(Path(path))==digest for path,digest in {**pins,**staged}.items())

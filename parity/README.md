@@ -76,7 +76,7 @@ failures. Detailed reports are saved despite that exit status.
 
 [ASSETS.md](ASSETS.md) records the 706-model corpus and test progression.
 `GltfImport` uses the actual `CodeBrix.Graphics3D.Gltf2.MitLicenseForever`
-1.0.290.996 package in strict validation mode. It is a test input adapter.
+1.0.340.1047 package in strict validation mode. It is a test input adapter.
 Scene preparation, BVH construction, GPU orchestration and rendering remain
 native C++. The image driver executes without a CLR.
 
